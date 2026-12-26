@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PathFinder AI — E Ardhmja Jote, Mapped Matematikisht</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#020812; --bg2:#050f1e; --panel:#0a1628; --panel2:#0d1f3a;
+  --accent:#00d4ff; --accent2:#7c3aed; --accent3:#10b981;
+  --gold:#f59e0b; --red:#ef4444; --text:#e2e8f0; --muted:#64748b;
+  --border:rgba(0,212,255,0.15); --glow:0 0 30px rgba(0,212,255,0.3);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden;}
+#bg-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;}
+.page{position:relative;z-index:1;}
+
+/* TAB BAR */
+#tab-bar{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  background:rgba(2,8,18,0.92);border-bottom:1px solid var(--border);
+  backdrop-filter:blur(12px);display:none;
+  padding:0 16px;height:44px;align-items:center;gap:4px;overflow-x:auto;
+}
+#tab-bar::-webkit-scrollbar{height:3px;}
+#tab-bar::-webkit-scrollbar-thumb{background:var(--accent2);}
+.tab-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 14px;border-radius:6px 6px 0 0;
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;
+  cursor:pointer;transition:all 0.2s;border:1px solid transparent;
+  border-bottom:none;white-space:nowrap;flex-shrink:0;
+}
+.tab-pill:not(.active){background:var(--panel);color:var(--muted);border-color:var(--border);}
+.tab-pill.active{background:var(--panel2);color:var(--accent);border-color:var(--accent);}
+.tab-pill .tab-close{
+  font-size:12px;opacity:0.5;margin-left:2px;
+  transition:opacity 0.15s;
+}
+.tab-pill:hover .tab-close{opacity:1;}
+.tab-pill .tab-dot{
+  width:6px;height:6px;border-radius:50%;flex-shrink:0;
+}
+
+/* push content below tab bar when visible */
+body.tabs-open #hero,
+body.tabs-open #app,
+body.tabs-open #results,
+body.tabs-open #branch2{padding-top:44px;}
+
+/* HERO */
+#hero{position:relative;overflow:hidden;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px;}
+#glitch-canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;}
+#glitch-vignette{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none;background:radial-gradient(ellipse 70% 60% at 50% 50%,transparent 0%,rgba(2,8,18,0.55) 55%,rgba(2,8,18,0.92) 100%);}
+.hero-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;}
+.hero-tag{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;border:1px solid var(--border);padding:6px 16px;border-radius:20px;margin-bottom:32px;animation:fadeUp 0.8s ease both;}
+h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(42px,8vw,96px);line-height:0.95;letter-spacing:-2px;animation:fadeUp 0.8s ease 0.15s both;}
+h1 .line1{display:block;color:var(--text);}
+h1 .line2{display:block;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.hero-sub{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--muted);margin:24px 0 48px;max-width:500px;line-height:1.8;animation:fadeUp 0.8s ease 0.3s both;}
+.hero-math{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);opacity:0.5;margin-bottom:16px;animation:fadeUp 0.8s ease 0.4s both;}
+.btn-start{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;padding:18px 52px;font-family:'Syne',sans-serif;font-weight:700;font-size:16px;letter-spacing:1px;border-radius:4px;cursor:pointer;position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;animation:fadeUp 0.8s ease 0.5s both;}
+.btn-start::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:rgba(255,255,255,0.1);transition:left 0.3s;}
+.btn-start:hover::before{left:100%;}
+.btn-start:hover{transform:translateY(-2px);box-shadow:var(--glow);}
+.btn-spectator{
+  margin-top:14px;background:transparent;color:var(--muted);
+  border:1px solid var(--border);padding:10px 28px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:2px;
+  border-radius:4px;cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;gap:8px;
+}
+.btn-spectator:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 0 14px rgba(0,212,255,0.15);}
+.math-badges{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:48px;animation:fadeUp 0.8s ease 0.6s both;}
+.math-badge{font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 12px;border-radius:3px;border:1px solid;letter-spacing:1px;}
+.mb-1{color:var(--accent);border-color:var(--accent);background:rgba(0,212,255,0.05);}
+.mb-2{color:var(--accent2);border-color:var(--accent2);background:rgba(124,58,237,0.05);}
+.mb-3{color:var(--accent3);border-color:var(--accent3);background:rgba(16,185,129,0.05);}
+.mb-4{color:var(--gold);border-color:var(--gold);background:rgba(245,158,11,0.05);}
+.mb-5{color:var(--red);border-color:var(--red);background:rgba(239,68,68,0.05);}
+
+/* QUIZ */
+#app{display:none;}
+.progress-wrap{margin-bottom:40px;}
+.progress-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.progress-label{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;}
+.progress-track{height:3px;background:var(--panel);border-radius:2px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width 0.5s ease;position:relative;}
+.progress-fill::after{content:'';position:absolute;right:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);}
+.q-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:40px;margin-bottom:24px;position:relative;overflow:hidden;}
+.q-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3));}
+.q-num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px;margin-bottom:16px;}
+.q-text{font-size:22px;font-weight:700;line-height:1.4;margin-bottom:8px;}
+.q-sub{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);margin-bottom:32px;}
+.bayes-strip{margin-bottom:32px;padding:16px;background:var(--bg2);border-radius:6px;border:1px solid rgba(255,255,255,0.04);}
+.bayes-title{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);letter-spacing:2px;margin-bottom:12px;}
+.bayes-bars{display:grid;gap:6px;}
+.bayes-bar-row{display:flex;align-items:center;gap:10px;}
+.bayes-bar-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);width:80px;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.bayes-bar-track{flex:1;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;}
+.bayes-bar-fill{height:100%;border-radius:3px;transition:width 0.6s ease;}
+.bayes-bar-pct{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);width:35px;text-align:right;}
+.answer-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+.ans-btn{padding:16px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-family:'Syne',sans-serif;font-weight:600;font-size:14px;border-radius:6px;cursor:pointer;transition:all 0.2s;}
+.ans-btn .ans-icon{font-size:24px;display:block;margin-bottom:4px;}
+.ans-btn:hover{transform:translateY(-2px);}
+.ans-btn.yes:hover{border-color:var(--accent3);background:rgba(16,185,129,0.1);color:var(--accent3);}
+.ans-btn.maybe:hover{border-color:var(--gold);background:rgba(245,158,11,0.1);color:var(--gold);}
+.ans-btn.no:hover{border-color:var(--red);background:rgba(239,68,68,0.1);color:var(--red);}
+
+/* RESULTS */
+#results{display:none;}
+.results-header{text-align:center;padding:60px 20px 40px;}
+.results-header h2{font-size:clamp(32px,5vw,56px);font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px;}
+.results-header p{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--muted);}
+.confidence-meter{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:24px 32px;display:flex;align-items:center;gap:32px;margin-bottom:24px;flex-wrap:wrap;}
+.conf-dial{position:relative;width:100px;height:100px;flex-shrink:0;}
+.conf-dial svg{transform:rotate(-90deg);}
+.conf-num{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;color:var(--accent);}
+.conf-info h4{font-size:18px;font-weight:700;margin-bottom:4px;}
+.conf-info p{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);line-height:1.6;}
+.degree-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:40px;}
+@media(max-width:640px){.degree-grid{grid-template-columns:1fr;}}
+.degree-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:24px;cursor:pointer;transition:all 0.3s;position:relative;overflow:hidden;}
+.degree-card.rank1{border-color:var(--gold);}
+.degree-card.rank1::before{content:'#1 MATCH';position:absolute;top:12px;right:12px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--gold);letter-spacing:2px;}
+.degree-card:hover{transform:translateY(-4px);box-shadow:0 20px 40px rgba(0,0,0,0.4);}
+.degree-emoji{font-size:36px;margin-bottom:12px;}
+.degree-name{font-weight:700;font-size:16px;margin-bottom:4px;}
+.degree-score-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:8px;}
+.degree-score-bar{height:4px;background:var(--bg);border-radius:2px;overflow:hidden;margin-bottom:8px;}
+.degree-score-fill{height:100%;border-radius:2px;transition:width 1s ease;}
+.degree-pct{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;}
+.math-section{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:32px;margin-bottom:24px;}
+.math-section h3{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;margin-bottom:20px;display:flex;align-items:center;gap:8px;}
+.math-section h3::after{content:'';flex:1;height:1px;background:var(--border);}
+.formula-box{background:var(--bg);border:1px solid rgba(124,58,237,0.3);border-radius:6px;padding:16px 20px;font-family:'Space Mono',monospace;font-size:13px;color:var(--accent2);margin:16px 0;line-height:1.8;}
+.matrix-table{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:12px;}
+.matrix-table th{text-align:left;padding:8px 12px;color:var(--muted);border-bottom:1px solid var(--border);font-weight:400;font-size:10px;letter-spacing:1px;}
+.matrix-table td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.03);}
+.matrix-table tr:last-child td{border-bottom:none;}
+.cell-score{color:var(--accent);font-weight:700;}
+.cell-total{color:var(--gold);font-weight:700;}
+.mc-canvas-wrap{background:var(--bg);border-radius:6px;padding:20px;margin-top:16px;}
+.sim-status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);margin-top:8px;text-align:center;}
+.ahp-grid{display:grid;gap:12px;margin-top:16px;}
+.ahp-row{display:flex;align-items:center;gap:12px;}
+.ahp-label{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);width:130px;flex-shrink:0;}
+.ahp-bar-track{flex:1;height:8px;background:var(--bg);border-radius:4px;overflow:hidden;}
+.ahp-bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent2),var(--accent));}
+.ahp-val{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);width:40px;text-align:right;}
+
+/* BRANCH 2 */
+#branch2{display:none;}
+.branch2-header{text-align:center;padding:60px 20px 40px;}
+.branch2-header h2{font-size:clamp(28px,4vw,48px);font-weight:800;color:var(--text);margin-bottom:8px;}
+.chosen-degree-tag{display:inline-block;background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;font-family:'JetBrains Mono',monospace;font-size:12px;padding:6px 20px;border-radius:20px;margin-bottom:16px;}
+.branch2-header p{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);}
+/* DECISION TREE */
+#tree-canvas-wrap{
+  background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:32px 24px;margin-bottom:24px;overflow-x:auto;position:relative;
+}
+#tree-svg-wrap{
+  min-width:720px;width:100%;position:relative;
+}
+.tree-svg{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+.tree-cols{display:flex;align-items:flex-start;gap:0;position:relative;}
+.tree-col{display:flex;flex-direction:column;justify-content:center;gap:12px;flex-shrink:0;}
+.tree-col-root{width:160px;align-items:center;justify-content:center;}
+.tree-col-mid{width:180px;}
+.tree-col-leaves{width:200px;}
+.tree-col-spacer{width:60px;flex-shrink:0;}
+
+/* ROOT NODE */
+.tree-root-node{
+  position:relative;
+  background:linear-gradient(135deg,rgba(0,212,255,0.12),rgba(124,58,237,0.12));
+  border:2px solid var(--accent);border-radius:12px;
+  padding:18px 14px;text-align:center;width:152px;
+  box-shadow:0 0 30px rgba(0,212,255,0.2),inset 0 1px 0 rgba(255,255,255,0.06);
+  flex-shrink:0;
+}
+.tree-root-emoji{font-size:32px;display:block;margin-bottom:6px;}
+.tree-root-name{font-family:'Syne',sans-serif;font-weight:800;font-size:13px;color:#fff;line-height:1.3;}
+.tree-root-sub{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--accent);letter-spacing:1px;margin-top:4px;text-transform:uppercase;}
+
+/* BRANCH HEADER NODES */
+.tree-branch-node{
+  position:relative;
+  border-radius:8px;padding:10px 14px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.5px;
+  text-transform:uppercase;font-weight:700;
+  display:flex;align-items:center;gap:8px;
+  border:1px solid;width:172px;
+  transition:all 0.2s;cursor:default;
+}
+.tree-branch-careers{ color:#00d4ff;border-color:rgba(0,212,255,0.4);background:rgba(0,212,255,0.06);}
+.tree-branch-countries{color:#10b981;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.06);}
+.tree-branch-opps{    color:#f59e0b;border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.06);}
+
+/* LEAF NODES */
+.tree-leaf{
+  border-radius:6px;padding:8px 12px;width:192px;
+  border:1px solid rgba(255,255,255,0.06);
+  background:var(--bg2);
+  display:flex;align-items:center;gap:8px;
+  transition:all 0.25s cubic-bezier(0.22,1,0.36,1);
+  cursor:default;
+  position:relative;overflow:hidden;
+}
+.tree-leaf::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;
+}
+.tree-leaf:hover{transform:translateX(4px);border-color:rgba(255,255,255,0.12);background:var(--panel2);}
+.tree-leaf-emoji{font-size:16px;flex-shrink:0;}
+.tree-leaf-text{
+  font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text);line-height:1.4;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+
+/* SVG CONNECTORS */
+.tree-path{fill:none;stroke-width:1.5;stroke-linecap:round;}
+
+@keyframes treeIn{from{opacity:0;transform:translateX(-10px);}to{opacity:1;transform:translateX(0);}}
+.tree-branch-node,.tree-leaf{animation:treeIn 0.4s ease both;}
+
+#tree-canvas{display:none;}
+
+/* ENHANCED JOB CARDS */
+.job-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;margin-bottom:32px;}
+.job-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:0;
+  transition:all 0.35s cubic-bezier(0.22,1,0.36,1);position:relative;overflow:hidden;cursor:pointer;
+}
+.job-card::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,212,255,0.04),rgba(124,58,237,0.04));
+  opacity:0;transition:opacity 0.3s;
+}
+.job-card:hover::before{opacity:1;}
+.job-card:hover{border-color:rgba(0,212,255,0.35);transform:translateY(-4px);box-shadow:0 16px 40px rgba(0,0,0,0.4),0 0 0 1px rgba(0,212,255,0.08);}
+.job-card-accent-bar{height:3px;width:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.job-card-body{padding:20px;}
+.job-card-top{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px;}
+.job-emoji-wrap{
+  width:52px;height:52px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;
+  background:var(--bg2);border:1px solid var(--border);
+}
+.job-title{font-weight:700;font-size:15px;margin-bottom:3px;line-height:1.3;}
+.job-type-badge{
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;
+  padding:2px 8px;border-radius:20px;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.15);color:var(--accent);
+  display:inline-block;
+}
+.job-divider{height:1px;background:var(--border);margin-bottom:14px;}
+.job-stats{display:flex;flex-wrap:wrap;gap:8px;}
+.job-stat{font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 10px;border-radius:4px;border:1px solid;display:flex;align-items:center;gap:4px;}
+.js-salary{color:var(--accent3);border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.06);}
+.js-growth{color:var(--gold);border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);}
+.js-remote{color:var(--accent2);border-color:rgba(124,58,237,0.3);background:rgba(124,58,237,0.06);}
+
+/* COUNTRY GRID */
+.section-title-row{display:flex;align-items:center;gap:12px;margin-bottom:20px;margin-top:40px;}
+.section-title-row h3{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;white-space:nowrap;}
+.section-title-row::after{content:'';flex:1;height:1px;background:var(--border);}
+.country-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:32px;}
+.country-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:20px 16px;text-align:center;transition:all 0.3s;position:relative;overflow:hidden;
+}
+.country-card::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--accent3),var(--accent));transform:scaleX(0);
+  transition:transform 0.3s;transform-origin:left;
+}
+.country-card:hover::after{transform:scaleX(1);}
+.country-card:hover{border-color:rgba(0,212,255,0.25);transform:translateY(-2px);}
+.country-flag{font-size:36px;margin-bottom:10px;display:block;}
+.country-name{font-weight:700;font-size:14px;margin-bottom:6px;}
+.country-reason{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6;}
+
+.btn-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:40px;}
+.btn-secondary{padding:12px 32px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-weight:600;font-size:13px;border-radius:4px;cursor:pointer;transition:all 0.2s;}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent);}
+.btn-primary{padding:14px 40px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;border-radius:4px;cursor:pointer;transition:all 0.2s;}
+.btn-primary:hover{opacity:0.85;transform:translateY(-1px);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+.animate-in{animation:fadeUp 0.5s ease both;}
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--panel2);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<!-- TAB BAR -->
+<div id="tab-bar"></div>
+
+<!-- HERO -->
+<section id="hero" class="page">
+  <canvas id="glitch-canvas"></canvas>
+  <div id="glitch-vignette"></div>
+  <div class="hero-content">
+    <div class="hero-tag">// Matematikë × Informatikë — Te nderthurura</div>
+    <h1><span class="line1">PathFinder</span><span class="line2">AI</span></h1>
+    <p class="hero-sub">Përgjigju një seri pyetjesh dhe lejo 5 modele matematikore të zgjedhin karrieren tende per ty</p>
+    <div class="hero-math">PUNUAR NGA: GLEDIA BARDHI 4TIK WEB</div>
+    <button class="btn-start" onclick="startQuiz()">Fillo Analizën →</button>
+    <button class="btn-spectator" onclick="openSpectator()" title="Hap Spektatorin">
+      <span>👁</span> Shiko Prapaskenën
+    </button>
+    <div class="math-badges">
+      <span class="math-badge mb-1">Probabilitet Bayesian</span>
+      <span class="math-badge mb-2">Matricë me Peshë</span>
+      <span class="math-badge mb-3">Pema e Vendimeve</span>
+      <span class="math-badge mb-4">Monte Carlo</span>
+      <span class="math-badge mb-5">AHP</span>
+    </div>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<div id="app" class="page">
+  <div style="max-width:900px;margin:0 auto;padding:40px 20px 80px;">
+    <div class="progress-wrap">
+      <div class="progress-header">
+        <span class="progress-label">// Analizë Bayesiane — Pyetja <span id="q-current">1</span> nga <span id="q-total">20</span></span>
+        <span class="progress-label" id="q-pct">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    </div>
+    <div class="q-card animate-in" id="q-card">
+      <div class="q-num" id="q-num">PYETJA 01</div>
+      <div class="q-text" id="q-text"></div>
+      <div class="q-sub" id="q-sub"></div>
+      <div class="bayes-strip">
+        <div class="bayes-title">// PROBABILITET BAYESIAN LIVE — Përputhjet Kryesore të Diplomës</div>
+        <div class="bayes-bars" id="bayes-bars"></div>
+      </div>
+      <div class="answer-btns">
+        <button class="ans-btn yes"   onclick="answer('yes')">  <span class="ans-icon">✓</span>Po</button>
+        <button class="ans-btn maybe" onclick="answer('maybe')"><span class="ans-icon">~</span>Ndoshta</button>
+        <button class="ans-btn no"    onclick="answer('no')">   <span class="ans-icon">✗</span>Jo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results" class="page">
+  <div style="max-width:960px;margin:0 auto;padding:0 20px 80px;">
+    <div class="results-header">
+      <p style="color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;margin-bottom:16px;">// ANALIZA PËRFUNDOI</p>
+      <h2>Përputhjet e Diplomës Tënde</h2>
+      <p>Bazuar në logjikën Bayesiane + pikëzim me peshë nëpër 5 modele matematikore</p>
+    </div>
+    <div class="confidence-meter">
+      <div class="conf-dial">
+        <svg width="100" height="100" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"/>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="url(#cg)" stroke-width="8"
+            stroke-dasharray="251" id="conf-circle" stroke-dashoffset="251" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="cg" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%"   stop-color="#00d4ff"/>
+              <stop offset="100%" stop-color="#7c3aed"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="conf-num" id="conf-num">0%</div>
+      </div>
+      <div class="conf-info">
+        <h4 id="conf-degree">—</h4>
+        <p  id="conf-desc">Duke llogaritur besueshmërinë bazuar në të 5 modelet matematikore...</p>
+      </div>
+    </div>
+    <div class="degree-grid" id="degree-grid"></div>
+    <div class="math-section">
+      <h3>📐 Matrica e Pikëzimit me Peshë</h3>
+      <div class="formula-box">WSM Pikë = Σ(wᵢ × sᵢ) &nbsp;|&nbsp; i = indeksi i kriterit &nbsp;|&nbsp; w = pesha, s = pikë</div>
+      <table class="matrix-table">
+        <thead><tr><th>Kriteri</th><th>Pesha</th><th id="dc1">—</th><th id="dc2">—</th><th id="dc3">—</th></tr></thead>
+        <tbody id="wsm-body"></tbody>
+      </table>
+    </div>
+    <div class="math-section">
+      <h3>📡 Probabiliteti matematikor prej pergjigjeve tuaja</h3>
+      <div class="formula-box">P(D|A) = P(A|D) × P(D) / P(A) &nbsp;→&nbsp; Përditësohet pas çdo përgjigje</div>
+      <div class="bayes-bars" id="result-bayes-bars" style="gap:8px;"></div>
+    </div>
+    <div class="math-section">
+      <h3>🎲 Simulimi Monte Carlo — 10,000 prova</h3>
+      <div class="formula-box">Rezultati i Pritshëm = (1/N) × Σ f(xᵢ) &nbsp;|&nbsp; N = 10,000 prova të rastësishme</div>
+      <div class="mc-canvas-wrap"><canvas id="mc-canvas" height="180"></canvas></div>
+      <div class="sim-status" id="sim-status">Duke simuluar...</div>
+    </div>
+    <div class="math-section">
+      <h3>🧮 Peshat Prioritare AHP</h3>
+      <div class="formula-box">Pesha AHP = Vektori Eigen i matricës krahasuese → Vektor prioriteti i normalizuar</div>
+      <div class="ahp-grid" id="ahp-grid"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="restart()">↺ Rifillo Testin</button>
+      <button class="btn-primary"   onclick="goToBranch2()">Eksploro Karrierën →</button>
+    </div>
+  </div>
+</div>
+
+<!-- BRANCH 2 -->
+<div id="branch2" class="page">
+  <div style="max-width:1100px;margin:0 auto;padding:0 20px 80px;">
+    <div class="branch2-header">
+      <p style="color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;margin-bottom:16px;">// DEGA 2 — PEMA E VENDIMEVE TË KARRIERËS</p>
+      <div class="chosen-degree-tag" id="chosen-tag">Shkenca Kompjuterike</div>
+      <h2>Universi Yt i Karrierës</h2>
+      <p>Pema e vendimeve mapëzon qindra mundësi bazuar në diplomën tënde</p>
+    </div>
+    <div id="tree-canvas-wrap">
+      <div id="tree-svg-wrap">
+        <svg class="tree-svg" id="tree-svg"></svg>
+        <div class="tree-cols" id="tree-cols"></div>
+      </div>
+      <canvas id="tree-canvas" style="display:none"></canvas>
+    </div>
+    <div class="section-title-row"><h3>💼 Rrugët e Karrierës</h3></div>
+    <div class="job-grid" id="job-grid"></div>
+    <div class="section-title-row"><h3>🌍 Vendet më të Mira për Këtë Diplomë</h3></div>
+    <div class="country-grid" id="country-grid"></div>
+    <div class="section-title-row"><h3>📈 Mundësi të Tjera</h3></div>
+    <div class="job-grid" id="opps-grid"></div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="navigateToTab('results')">← Kthehu te Diploma</button>
+      <button class="btn-secondary" onclick="restart()">↺ Fillo nga E para</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// TAB SYSTEM
+// ============================================================
+var tabs = [];      // [{id, label, page, snapshot, color}]
+var activeTabId = null;
+var tabCounter = 0;
+
+var PAGE_LABELS = {
+  hero:    { label: '🏠 Home',      color: '#00d4ff' },
+  app:     { label: '📝 Quiz',      color: '#10b981' },
+  results: { label: '📊 Rezultate', color: '#f59e0b' },
+  branch2: { label: '💼 Karriera',  color: '#7c3aed' }
+};
+
+function snapshotState() {
+  return JSON.parse(JSON.stringify(state));
+}
+
+function createTab(page, label, stateSnap) {
+  tabCounter++;
+  var id = 'tab-' + tabCounter;
+  var info = PAGE_LABELS[page] || { label: page, color: '#64748b' };
+  tabs.push({
+    id: id,
+    page: page,
+    label: label || info.label + ' #' + tabCounter,
+    color: info.color,
+    stateSnap: stateSnap || null,
+    scrollY: 0
+  });
+  return id;
+}
+
+function renderTabBar() {
+  var bar = document.getElementById('tab-bar');
+  if (tabs.length <= 1) {
+    bar.style.display = 'none';
+    document.body.classList.remove('tabs-open');
+    return;
+  }
+  bar.style.display = 'flex';
+  document.body.classList.add('tabs-open');
+  bar.innerHTML = tabs.map(function(t) {
+    var active = t.id === activeTabId;
+    return '<div class="tab-pill ' + (active ? 'active' : '') + '" onclick="switchTab(\'' + t.id + '\')" data-id="' + t.id + '">' +
+      '<span class="tab-dot" style="background:' + t.color + ';' + (active ? 'box-shadow:0 0 6px ' + t.color : '') + '"></span>' +
+      '<span>' + t.label + '</span>' +
+      (tabs.length > 1 ? '<span class="tab-close" onclick="closeTab(event,\'' + t.id + '\')">✕</span>' : '') +
+    '</div>';
+  }).join('');
+}
+
+function switchTab(id) {
+  var t = tabs.find(function(x) { return x.id === id; });
+  if (!t) return;
+  // save scroll of current
+  var cur = tabs.find(function(x) { return x.id === activeTabId; });
+  if (cur) cur.scrollY = window.scrollY;
+  activeTabId = id;
+  // restore state snapshot if any
+  if (t.stateSnap) {
+    state = JSON.parse(JSON.stringify(t.stateSnap));
+  }
+  showPage(t.page, true);
+  renderTabBar();
+  window.scrollTo({ top: t.scrollY || 0 });
+}
+
+function closeTab(e, id) {
+  e.stopPropagation();
+  var idx = tabs.findIndex(function(x) { return x.id === id; });
+  if (idx === -1) return;
+  tabs.splice(idx, 1);
+  if (tabs.length === 0) {
+    restart();
+    return;
+  }
+  // if closed was active, switch to nearest
+  if (activeTabId === id) {
+    var newIdx = Math.min(idx, tabs.length - 1);
+    switchTab(tabs[newIdx].id);
+  } else {
+    renderTabBar();
+  }
+}
+
+function navigateToTab(page) {
+  // find existing tab for this page among non-active
+  var existing = tabs.find(function(t) { return t.page === page; });
+  if (existing) {
+    switchTab(existing.id);
+  } else {
+    openNewTab(page, null);
+  }
+}
+
+function openNewTab(page, stateSnap) {
+  var info = PAGE_LABELS[page] || { label: page };
+  var label = info.label;
+  var id = createTab(page, label, stateSnap);
+  activeTabId = id;
+  renderTabBar();
+}
+
+function showPage(page, skipTabCreate) {
+  ['hero','app','results','branch2'].forEach(function(p) {
+    document.getElementById(p).style.display = 'none';
+  });
+  var el = document.getElementById(page);
+  if (page === 'hero') {
+    el.style.display = 'flex';
+  } else {
+    el.style.display = 'block';
+  }
+  // trigger renders for results/branch2
+  if (page === 'results' && !skipTabCreate) {
+    _renderResults();
+  }
+  if (page === 'branch2' && !skipTabCreate) {
+    _renderBranch2();
+  }
+}
+
+// ============================================================
+// LETTER GLITCH BACKGROUND
+// ============================================================
+(function(){
+  var canvas=document.getElementById('glitch-canvas'),ctx=canvas.getContext('2d');
+  var SPD=50,FS=16,FF='JetBrains Mono,Space Mono,monospace';
+  var CH='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'+
+         '\u2211\u220f\u222b\u2202\u2206\u2207\u221a\u221e\u2260\u2248\u2264\u2265\u00b1\u00d7\u00f7\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03bb\u03bc\u03c0\u03c1\u03c3\u03c4\u03c6\u03c8\u03c9'+
+         '<>/{}[]|\\=+-*&^%$#@!?;:.,~`';
+  var COLS=['rgba(0,212,255,','rgba(124,58,237,','rgba(16,185,129,','rgba(100,116,139,','rgba(0,212,255,','rgba(0,212,255,'];
+  var cols,rows,cells,raf;
+  function rc(){return CH[Math.floor(Math.random()*CH.length)];}
+  function resize(){
+    var h=document.getElementById('hero');
+    canvas.width=h.offsetWidth||window.innerWidth;
+    canvas.height=h.offsetHeight||window.innerHeight;
+    cols=Math.ceil(canvas.width/FS); rows=Math.ceil(canvas.height/FS);
+    cells=[];
+    for(var r=0;r<rows;r++) for(var c=0;c<cols;c++)
+      cells.push({char:rc(),x:c*FS,y:r*FS,alpha:0,target:Math.random()*0.18+0.04,
+        color:COLS[Math.floor(Math.random()*COLS.length)],timer:Math.random()*SPD*4,interval:SPD+Math.random()*SPD*3});
+  }
+  function update(){
+    for(var i=0;i<cells.length;i++){
+      var c=cells[i]; c.timer++;
+      if(c.timer>=c.interval){
+        c.char=rc(); c.color=COLS[Math.floor(Math.random()*COLS.length)];
+        c.target=Math.random()<0.1?Math.random()*0.6+0.2:Math.random()*0.18+0.04;
+        c.timer=0; c.interval=SPD+Math.random()*SPD*3;
+      }
+      c.alpha+=(c.target-c.alpha)*0.08;
+    }
+  }
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.font=(FS-2)+'px '+FF; ctx.textBaseline='top';
+    for(var i=0;i<cells.length;i++){var c=cells[i];ctx.fillStyle=c.color+c.alpha.toFixed(3)+')';ctx.fillText(c.char,c.x,c.y);}
+  }
+  var lt=0;
+  function loop(ts){raf=requestAnimationFrame(loop);if(ts-lt<SPD)return;lt=ts;update();draw();}
+  var obs=new IntersectionObserver(function(e){e.forEach(function(x){if(x.isIntersecting){if(!raf)raf=requestAnimationFrame(loop);}else{cancelAnimationFrame(raf);raf=null;}});},{threshold:0.01});
+  obs.observe(document.getElementById('hero'));
+  resize(); window.addEventListener('resize',resize);
+})();
+
+// ============================================================
+// CLICK SPARK
+// ============================================================
+(function(){
+  var SS=14,SR=40,SC=12,DUR=600;
+  var COLS=['#00d4ff','#7c3aed','#10b981','#f59e0b','#ffffff'];
+  var cv=document.createElement('canvas');
+  cv.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;';
+  document.body.appendChild(cv);
+  var cx=cv.getContext('2d');
+  function resize(){cv.width=window.innerWidth;cv.height=window.innerHeight;}
+  resize(); window.addEventListener('resize',resize);
+  var sparks=[];
+  document.addEventListener('click',function(e){
+    var x=e.clientX,y=e.clientY,col=COLS[Math.floor(Math.random()*COLS.length)];
+    for(var i=0;i<SC;i++){
+      var ang=(2*Math.PI/SC)*i+(Math.random()-0.5)*0.4;
+      sparks.push({x:x,y:y,angle:ang,radius:SR*(0.7+Math.random()*0.6),size:SS*(0.6+Math.random()*0.8),color:col,born:performance.now()});
+    }
+    sparks.push({type:'ring',x:x,y:y,color:col,born:performance.now()});
+  });
+  function frame(ts){
+    requestAnimationFrame(frame);
+    cx.clearRect(0,0,cv.width,cv.height);
+    sparks=sparks.filter(function(s){
+      var el=ts-s.born; if(el>=DUR)return false;
+      var t=el/DUR,ease=1-Math.pow(1-t,2),alpha=Math.pow(1-t,1.5);
+      if(s.type==='ring'){
+        cx.save();cx.globalAlpha=alpha*0.6;cx.strokeStyle=s.color;cx.lineWidth=1.5;cx.shadowColor=s.color;cx.shadowBlur=8;
+        cx.beginPath();cx.arc(s.x,s.y,ease*SR*2.2,0,Math.PI*2);cx.stroke();cx.restore();return true;
+      }
+      var d=ease*s.radius,td=Math.max(0,ease-0.3)*s.radius;
+      cx.save();cx.globalAlpha=alpha;cx.strokeStyle=s.color;cx.lineWidth=s.size*(1-t*0.8);cx.lineCap='round';cx.shadowColor=s.color;cx.shadowBlur=12;
+      cx.beginPath();cx.moveTo(s.x+Math.cos(s.angle)*td,s.y+Math.sin(s.angle)*td);cx.lineTo(s.x+Math.cos(s.angle)*d,s.y+Math.sin(s.angle)*d);cx.stroke();cx.restore();
+      return true;
+    });
+  }
+  requestAnimationFrame(frame);
+})();
+
+// ============================================================
+// PARTICLE BACKGROUND
+// ============================================================
+(function(){
+  var bc=document.getElementById('bg-canvas'),bx=bc.getContext('2d'),pts=[];
+  function resize(){bc.width=window.innerWidth;bc.height=window.innerHeight;}
+  resize(); window.addEventListener('resize',resize);
+  for(var i=0;i<Math.floor(window.innerWidth/14);i++)
+    pts.push({x:Math.random()*bc.width,y:Math.random()*bc.height,vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.3,r:Math.random()*1.5+0.5,a:Math.random()*0.35+0.08});
+  function draw(){
+    bx.clearRect(0,0,bc.width,bc.height);
+    bx.strokeStyle='rgba(0,212,255,0.025)';bx.lineWidth=1;
+    for(var x=0;x<bc.width;x+=60){bx.beginPath();bx.moveTo(x,0);bx.lineTo(x,bc.height);bx.stroke();}
+    for(var y=0;y<bc.height;y+=60){bx.beginPath();bx.moveTo(0,y);bx.lineTo(bc.width,y);bx.stroke();}
+    for(var i=0;i<pts.length;i++){
+      var p=pts[i];p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0)p.x=bc.width;if(p.x>bc.width)p.x=0;if(p.y<0)p.y=bc.height;if(p.y>bc.height)p.y=0;
+      bx.beginPath();bx.arc(p.x,p.y,p.r,0,Math.PI*2);bx.fillStyle='rgba(0,212,255,'+p.a+')';bx.fill();
+    }
+    for(var i=0;i<pts.length;i++)for(var j=i+1;j<pts.length;j++){
+      var dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);
+      if(d<100){bx.beginPath();bx.moveTo(pts[i].x,pts[i].y);bx.lineTo(pts[j].x,pts[j].y);bx.strokeStyle='rgba(0,212,255,'+(0.05*(1-d/100))+')';bx.lineWidth=0.5;bx.stroke();}
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ============================================================
+// DATA
+// ============================================================
+var DEGREES=[
+  {id:'cs',   name:'Shkenca Kompjuterike', emoji:'💻',color:'#00d4ff',desc:'Software, AI, siguri kibernetike, shkencë të dhënash — shtylla kurrizore e botës dixhitale.',            traits:{analytical:9,creative:6,social:4,hands_on:5,math:9,science:7,language:3,business:5,arts:2,nature:2}},
+  {id:'eng',  name:'Inxhinieri',           emoji:'⚙️', color:'#f59e0b',desc:'Civile, mekanike, elektrike — zgjidhja e problemeve të botës reale nëpërmjet shkencës së aplikuar.',    traits:{analytical:9,creative:7,social:4,hands_on:9,math:9,science:8,language:2,business:4,arts:2,nature:5}},
+  {id:'med',  name:'Mjekësi',             emoji:'🏥',color:'#ef4444',desc:'Shëro njerëz, shpëto jetë, dhe zgjero kufijtë e shëndetit njerëzor.',                                     traits:{analytical:8,creative:4,social:8,hands_on:8,math:6,science:10,language:5,business:2,arts:2,nature:6}},
+  {id:'biz',  name:'Biznes & Ekonomi',    emoji:'📊',color:'#10b981',desc:'Tregje, menaxhim, sipërmarrje — krijoni vlerë në një botë të globalizuar.',                              traits:{analytical:7,creative:6,social:9,hands_on:4,math:7,science:3,language:6,business:10,arts:3,nature:1}},
+  {id:'law',  name:'Drejtësi',            emoji:'⚖️', color:'#7c3aed',desc:'Drejtësi, avokim, politika — formëso shoqërinë nëpërmjet kornizave ligjore.',                           traits:{analytical:8,creative:5,social:8,hands_on:2,math:3,science:2,language:10,business:6,arts:3,nature:1}},
+  {id:'arts', name:'Dizajn & Arte',       emoji:'🎨',color:'#ec4899',desc:'Komunikim vizual, UX, arkitekturë — bëje botën të bukur dhe funksionale.',                              traits:{analytical:4,creative:10,social:6,hands_on:8,math:3,science:2,language:6,business:4,arts:10,nature:3}},
+  {id:'sci',  name:'Shkenca e Pastër',    emoji:'🔬',color:'#06b6d4',desc:'Fizikë, kimi, biologji — kuptoni natyrën themelore të universit.',                                       traits:{analytical:10,creative:6,social:3,hands_on:7,math:9,science:10,language:3,business:2,arts:1,nature:8}},
+  {id:'psych',name:'Psikologji',          emoji:'🧠',color:'#a78bfa',desc:'Kuptoni mendjen njerëzore — këshillim, kërkim, UX, HR, dhe shumë më tepër.',                            traits:{analytical:7,creative:6,social:9,hands_on:5,math:5,science:7,language:7,business:4,arts:4,nature:4}},
+  {id:'edu',  name:'Arsim',               emoji:'📚',color:'#fbbf24',desc:'Formëso brezin e ardhshëm nëpërmjet mësimdhënies, dizajnit të kurrikulës dhe teknologjisë arsimore.',    traits:{analytical:5,creative:7,social:10,hands_on:6,math:4,science:4,language:8,business:3,arts:5,nature:3}},
+  {id:'env',  name:'Shkenca Mjedisore',   emoji:'🌿',color:'#34d399',desc:'Qëndrueshmëri, ekologji, klimë — mbro dhe riktho botën natyrore.',                                       traits:{analytical:8,creative:5,social:6,hands_on:8,math:6,science:9,language:4,business:3,arts:2,nature:10}}
+];
+
+var QUESTIONS=[
+  {text:"A të pëlqen të zgjidhësh probleme komplekse matematike?",         sub:"p.sh. algjebër, kalkulus, statistikë",               trait:'math'},
+  {text:"A je i/e pasionuar se si funksionon teknologjia?",                sub:"p.sh. kompjuterë, rrjete, software, AI",             trait:'cs_interest'},
+  {text:"A të pëlqen të punosh me duart tua mbi objekte fizike?",          sub:"p.sh. ndërtim, riparim, konstruksion",               trait:'hands_on'},
+  {text:"A do të të pëlqente të studioje trupin njerëzor dhe shëndetin?",  sub:"p.sh. anatomi, fiziologji, farmakologji",            trait:'med_interest'},
+  {text:"Je shkrues/e dhe komunikues/e i/e fortë?",                        sub:"p.sh. ese, debat, tregimtari",                      trait:'language'},
+  {text:"A kujdesesh thellë për drejtësinë dhe barazinë në shoqëri?",      sub:"p.sh. të drejta njerëzore, politika, ligj",          trait:'law_interest'},
+  {text:"A të pëlqen puna krijuese si vizatim, dizajn apo art?",           sub:"p.sh. ilustrim, dizajn UI, arkitekturë",             trait:'arts'},
+  {text:"Je i/e rehatshëm/e me periudha të gjata studimi dhe kërkimi?",    sub:"p.sh. lexim punimesh, eksperimente, analiza",        trait:'analytical'},
+  {text:"A të pëlqen të punosh në grupe dhe të bashkëpunosh?",             sub:"p.sh. projekte grupore, sporte ekipore, klube",      trait:'social'},
+  {text:"A je i/e motivuar të fitosh para dhe të ndërtosh biznese?",       sub:"p.sh. startup, investime, udhëheqje",                trait:'business'},
+  {text:"A ndihesh kurioz/e për eksperimentet shkencore?",                 sub:"p.sh. kimi, biologji, laboratorë fizike",            trait:'science'},
+  {text:"A kujdesesh për çështjet mjedisore dhe qëndrueshmërinë?",         sub:"p.sh. ndryshimet klimatike, konservim, ekologji",    trait:'nature'},
+  {text:"A do të të pëlqente të programoje dhe ndërtoje software?",        sub:"p.sh. aplikacione, faqe interneti, algoritme",      trait:'cs_interest'},
+  {text:"A të pëlqen të ndihmosh dhe këshillosh njerëzit e tjerë?",       sub:"p.sh. këshillim, mësidhënie, vullnetarizëm",         trait:'social'},
+  {text:"A tërhiqesh nga të kuptuarit e funksionimit të ekonomive?",       sub:"p.sh. tregje, ofertë/kërkesë, financa",             trait:'business'},
+  {text:"A preferon të punosh në mënyrë të pavarur sesa në grupe?",        sub:"p.sh. projekte solo, mësim vetë-drejtuar",           trait:'solo'},
+  {text:"A je i/e interesuar se si funksionon truri dhe sjellja?",         sub:"p.sh. emocione, kognicion, shëndet mendor",          trait:'psych_interest'},
+  {text:"A do të të pëlqente të dizajnoje struktura apo sisteme fizike?",  sub:"p.sh. ura, qarqe, makina",                          trait:'eng_interest'},
+  {text:"A ndjehesh i/e energjizuar duke punuar me fëmijë apo të rinj?",  sub:"p.sh. tutoring, stërvitje, mentoring",               trait:'edu_interest'},
+  {text:"Je i/e rehatshëm/e me paqartësinë dhe pasigurinë në probleme?",  sub:"p.sh. kërkim, inovacion, startup",                  trait:'analytical'}
+];
+
+var CAREER_DATA={
+  cs:{
+    jobs:[
+      {title:'Software Engineer',     emoji:'👨‍💻',type:'Tech',           salary:'€55k–€120k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'AI/ML Engineer',        emoji:'🤖', type:'Tech',           salary:'€65k–€150k', growth:'⬆⬆ Very High', remote:'🌐 Remote'},
+      {title:'Cybersecurity Analyst', emoji:'🔐', type:'Tech',           salary:'€50k–€110k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Data Scientist',        emoji:'📊', type:'Tech',           salary:'€55k–€130k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'UX Designer',           emoji:'🎨', type:'Design',         salary:'€40k–€90k',  growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Cloud Architect',       emoji:'☁️', type:'Tech',           salary:'€80k–€160k', growth:'⬆⬆ Very High', remote:'🌐 Remote'},
+      {title:'DevOps Engineer',       emoji:'🔧', type:'Tech',           salary:'€60k–€120k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'Tech Entrepreneur',     emoji:'🚀', type:'Business',       salary:'Variable',   growth:'⬆⬆ Very High', remote:'🌐 Anywhere'}
+    ],
+    opps:[
+      {title:'PhD in AI Research',      emoji:'🎓',type:'Academia',        salary:'Funded',      growth:'⬆ Growing',    remote:'🌐 Varies'},
+      {title:'Tech Startup Founder',    emoji:'💡',type:'Entrepreneurship', salary:'Equity-based',growth:'⬆⬆ High',     remote:'🌐 Flexible'},
+      {title:'Open Source Contributor', emoji:'🛠️',type:'Community',       salary:'Portfolio',   growth:'→ Stable',     remote:'🌐 Global'}
+    ]
+  },
+  eng:{
+    jobs:[
+      {title:'Civil Engineer',          emoji:'🏗️',type:'Construction',    salary:'€40k–€90k',  growth:'→ Stable',     remote:'🏢 On-site'},
+      {title:'Mechanical Engineer',     emoji:'⚙️', type:'Manufacturing',   salary:'€42k–€95k',  growth:'→ Stable',     remote:'🏢 On-site'},
+      {title:'Electrical Engineer',     emoji:'⚡', type:'Energy',          salary:'€45k–€100k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Aerospace Engineer',      emoji:'🚀', type:'Aerospace',       salary:'€55k–€130k', growth:'⬆ High',       remote:'🏢 On-site'},
+      {title:'Biomedical Engineer',     emoji:'🏥', type:'Healthcare',      salary:'€50k–€110k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Robotics Engineer',       emoji:'🤖', type:'Tech',            salary:'€55k–€120k', growth:'⬆⬆ Very High', remote:'🏢 On-site'},
+      {title:'Renewable Energy Eng.',   emoji:'🌱', type:'Energy',          salary:'€50k–€100k', growth:'⬆⬆ Very High', remote:'🌐 Hybrid'},
+      {title:'Project Manager',         emoji:'📋', type:'Management',      salary:'€55k–€120k', growth:'→ Stable',     remote:'🌐 Hybrid'}
+    ],
+    opps:[
+      {title:'Masters in Engineering',  emoji:'🎓',type:'Academia',        salary:'Varies',      growth:'⬆ Good',       remote:'🌐 On-campus'},
+      {title:'Patent Engineer',         emoji:'📜',type:'Legal-Tech',      salary:'€60k–€110k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Engineering Consultant',  emoji:'💼',type:'Consulting',      salary:'€70k–€150k', growth:'⬆ High',       remote:'🌐 Flexible'}
+    ]
+  },
+  med:{
+    jobs:[
+      {title:'General Practitioner',   emoji:'👨‍⚕️',type:'Healthcare',   salary:'€60k–€120k', growth:'→ Stable',     remote:'🏥 On-site'},
+      {title:'Surgeon',                emoji:'🔪', type:'Healthcare',      salary:'€90k–€250k', growth:'→ Stable',     remote:'🏥 On-site'},
+      {title:'Psychiatrist',           emoji:'🧠', type:'Healthcare',      salary:'€70k–€180k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Pharmacist',             emoji:'💊', type:'Healthcare',      salary:'€50k–€90k',  growth:'→ Stable',     remote:'🏥 On-site'},
+      {title:'Medical Researcher',     emoji:'🔬', type:'Research',        salary:'€45k–€100k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Radiologist',            emoji:'🩻', type:'Healthcare',      salary:'€80k–€200k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Clinical Data Analyst',  emoji:'📊', type:'Tech-Health',     salary:'€55k–€110k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'Public Health Officer',  emoji:'🌍', type:'Government',      salary:'€45k–€90k',  growth:'→ Stable',     remote:'🌐 Hybrid'}
+    ],
+    opps:[
+      {title:'Medical PhD',            emoji:'🎓',type:'Research',        salary:'Funded',      growth:'⬆ Good',       remote:'🌐 On-site'},
+      {title:'Health Tech Startup',    emoji:'💡',type:'Entrepreneurship', salary:'Variable',    growth:'⬆⬆ High',     remote:'🌐 Flexible'},
+      {title:'WHO / UN Health Work',   emoji:'🌐',type:'NGO',             salary:'€50k–€100k', growth:'→ Stable',     remote:'🌐 Varies'}
+    ]
+  },
+  biz:{
+    jobs:[
+      {title:'Financial Analyst',      emoji:'📈', type:'Finance',         salary:'€45k–€100k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Marketing Manager',      emoji:'📣', type:'Marketing',       salary:'€40k–€90k',  growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Entrepreneur / CEO',     emoji:'🚀', type:'Business',        salary:'Variable',   growth:'⬆⬆ Very High', remote:'🌐 Anywhere'},
+      {title:'Investment Banker',      emoji:'🏦', type:'Finance',         salary:'€70k–€200k', growth:'→ Stable',     remote:'🏢 On-site'},
+      {title:'Management Consultant',  emoji:'💼', type:'Consulting',      salary:'€65k–€150k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Supply Chain Manager',   emoji:'🔗', type:'Operations',      salary:'€50k–€100k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Data Analyst',           emoji:'📊', type:'Tech-Biz',        salary:'€45k–€95k',  growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'Venture Capitalist',     emoji:'💰', type:'Finance',         salary:'€80k–€300k+',growth:'⬆ High',       remote:'🌐 Hybrid'}
+    ],
+    opps:[
+      {title:'MBA Program',            emoji:'🎓',type:'Academia',        salary:'Investment',  growth:'⬆⬆ High ROI', remote:'🌐 On-campus'},
+      {title:'Startup Accelerator',    emoji:'💡',type:'Entrepreneurship', salary:'Variable',    growth:'⬆⬆ High',     remote:'🌐 Flexible'},
+      {title:'Global Trade Officer',   emoji:'🌍',type:'Government',      salary:'€50k–€100k', growth:'→ Stable',     remote:'🌐 Varies'}
+    ]
+  },
+  law:{
+    jobs:[
+      {title:'Corporate Lawyer',       emoji:'⚖️', type:'Law',             salary:'€55k–€200k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Human Rights Lawyer',    emoji:'🌍', type:'NGO',             salary:'€35k–€80k',  growth:'→ Stable',     remote:'🌐 Varies'},
+      {title:'Judge',                  emoji:'👨‍⚖️',type:'Government',    salary:'€60k–€150k', growth:'→ Stable',     remote:'🏢 On-site'},
+      {title:'Legal Tech Specialist',  emoji:'💻', type:'Tech-Law',        salary:'€60k–€130k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'Diplomat',               emoji:'🏛️', type:'Government',      salary:'€50k–€120k', growth:'→ Stable',     remote:'🌐 Varies'},
+      {title:'Criminal Prosecutor',    emoji:'🔎', type:'Government',      salary:'€40k–€100k', growth:'→ Stable',     remote:'🏢 On-site'}
+    ],
+    opps:[
+      {title:'LLM / Masters in Law',   emoji:'🎓',type:'Academia',        salary:'Investment',  growth:'⬆ Good',       remote:'🌐 On-campus'},
+      {title:'International Court',    emoji:'🌐',type:'International',   salary:'€70k–€150k', growth:'→ Stable',     remote:'🌐 Varies'},
+      {title:'Policy Advisor',         emoji:'📜',type:'Government',      salary:'€55k–€120k', growth:'⬆ High',       remote:'🌐 Hybrid'}
+    ]
+  },
+  arts:{
+    jobs:[
+      {title:'UI/UX Designer',         emoji:'🎨', type:'Tech-Design',     salary:'€40k–€100k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'Creative Director',      emoji:'🎬', type:'Media',           salary:'€55k–€130k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Architect',              emoji:'🏛️', type:'Architecture',    salary:'€40k–€90k',  growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Animator / 3D Artist',   emoji:'🎭', type:'Media',           salary:'€35k–€90k',  growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'Brand Strategist',       emoji:'💡', type:'Marketing',       salary:'€45k–€100k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Game Designer',          emoji:'🎮', type:'Gaming',          salary:'€40k–€100k', growth:'⬆ High',       remote:'🌐 Remote'}
+    ],
+    opps:[
+      {title:'Art Director at Agency', emoji:'🏆',type:'Media',           salary:'€60k–€120k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Independent Studio',     emoji:'🖌️',type:'Self-employed',   salary:'Variable',   growth:'→ Stable',     remote:'🌐 Anywhere'},
+      {title:'Masters in Design',      emoji:'🎓',type:'Academia',        salary:'Investment',  growth:'⬆ Good',       remote:'🌐 On-campus'}
+    ]
+  },
+  sci:{
+    jobs:[
+      {title:'Research Scientist',     emoji:'🔬', type:'Research',        salary:'€45k–€100k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Data Scientist',         emoji:'📊', type:'Tech',            salary:'€55k–€130k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'Pharmaceutical Scientist',emoji:'💊',type:'Healthcare',      salary:'€50k–€110k', growth:'⬆ High',       remote:'🏢 On-site'},
+      {title:'Climate Scientist',      emoji:'🌍', type:'Environment',     salary:'€45k–€95k',  growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'University Professor',   emoji:'👨‍🏫',type:'Academia',      salary:'€45k–€100k', growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Forensic Scientist',     emoji:'🔍', type:'Government',      salary:'€38k–€75k',  growth:'→ Stable',     remote:'🏢 On-site'}
+    ],
+    opps:[
+      {title:'PhD Research Program',   emoji:'🎓',type:'Academia',        salary:'Funded',      growth:'⬆ Good',       remote:'🌐 On-site'},
+      {title:'Science Policy Advisor', emoji:'📜',type:'Government',      salary:'€55k–€100k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Biotech Startup',        emoji:'💡',type:'Entrepreneurship', salary:'Variable',    growth:'⬆⬆ High',     remote:'🌐 Flexible'}
+    ]
+  },
+  psych:{
+    jobs:[
+      {title:'Clinical Psychologist',  emoji:'🧠', type:'Healthcare',      salary:'€45k–€100k', growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'UX Researcher',          emoji:'🔍', type:'Tech',            salary:'€50k–€110k', growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'HR Manager',             emoji:'👥', type:'Business',        salary:'€40k–€85k',  growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Counsellor / Therapist', emoji:'💬', type:'Healthcare',      salary:'€35k–€75k',  growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'School Psychologist',    emoji:'🏫', type:'Education',       salary:'€35k–€70k',  growth:'→ Stable',     remote:'🏢 On-site'},
+      {title:'Behavioural Analyst',    emoji:'📈', type:'Research',        salary:'€45k–€95k',  growth:'⬆ High',       remote:'🌐 Hybrid'}
+    ],
+    opps:[
+      {title:'Psychology PhD',         emoji:'🎓',type:'Academia',        salary:'Funded',      growth:'⬆ Good',       remote:'🌐 On-site'},
+      {title:'Mental Health App',      emoji:'💡',type:'Entrepreneurship', salary:'Variable',    growth:'⬆⬆ High',     remote:'🌐 Flexible'},
+      {title:'Neuropsychology Research',emoji:'🔬',type:'Research',       salary:'€50k–€110k', growth:'⬆ High',       remote:'🌐 Hybrid'}
+    ]
+  },
+  edu:{
+    jobs:[
+      {title:'Teacher / Lecturer',     emoji:'👨‍🏫',type:'Education',     salary:'€30k–€65k',  growth:'→ Stable',     remote:'🏢 On-site'},
+      {title:'Educational Technologist',emoji:'💻',type:'EdTech',         salary:'€45k–€90k',  growth:'⬆ High',       remote:'🌐 Remote'},
+      {title:'School Principal',       emoji:'🏫', type:'Education',       salary:'€50k–€90k',  growth:'→ Stable',     remote:'🏢 On-site'},
+      {title:'Curriculum Designer',    emoji:'📋', type:'Education',       salary:'€40k–€80k',  growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Online Course Creator',  emoji:'🎬', type:'EdTech',          salary:'Variable',   growth:'⬆⬆ High',     remote:'🌐 Anywhere'},
+      {title:'NGO Education Officer',  emoji:'🌍', type:'NGO',             salary:'€35k–€75k',  growth:'→ Stable',     remote:'🌐 Varies'}
+    ],
+    opps:[
+      {title:'Masters in Education',   emoji:'🎓',type:'Academia',        salary:'Investment',  growth:'⬆ Good',       remote:'🌐 Hybrid'},
+      {title:'EdTech Startup',         emoji:'💡',type:'Entrepreneurship', salary:'Variable',    growth:'⬆⬆ High',     remote:'🌐 Flexible'},
+      {title:'UNESCO / Education NGO', emoji:'🌐',type:'International',   salary:'€45k–€95k',  growth:'→ Stable',     remote:'🌐 Varies'}
+    ]
+  },
+  env:{
+    jobs:[
+      {title:'Environmental Consultant',emoji:'🌿',type:'Consulting',     salary:'€40k–€90k',  growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Climate Policy Analyst',  emoji:'🌍',type:'Government',     salary:'€45k–€95k',  growth:'⬆ High',       remote:'🌐 Hybrid'},
+      {title:'Sustainability Manager',  emoji:'♻️', type:'Corporate',      salary:'€50k–€110k', growth:'⬆⬆ Very High', remote:'🌐 Hybrid'},
+      {title:'Marine Biologist',        emoji:'🐠', type:'Research',       salary:'€35k–€75k',  growth:'→ Stable',     remote:'🌐 Hybrid'},
+      {title:'Renewable Energy Analyst',emoji:'⚡', type:'Energy',         salary:'€45k–€100k', growth:'⬆⬆ Very High', remote:'🌐 Hybrid'},
+      {title:'Conservation Officer',    emoji:'🦁', type:'Government',     salary:'€30k–€65k',  growth:'→ Stable',     remote:'🏢 Field'}
+    ],
+    opps:[
+      {title:'Environmental PhD',      emoji:'🎓',type:'Research',        salary:'Funded',      growth:'⬆ Good',       remote:'🌐 On-site'},
+      {title:'Climate NGO Leadership', emoji:'🌐',type:'NGO',             salary:'€45k–€100k', growth:'⬆ High',       remote:'🌐 Varies'},
+      {title:'GreenTech Startup',      emoji:'💡',type:'Entrepreneurship', salary:'Variable',    growth:'⬆⬆ High',     remote:'🌐 Flexible'}
+    ]
+  }
+};
+
+var COUNTRIES={
+  cs:   [{flag:'🇺🇸',name:'United States', reason:'Silicon Valley, FAANG, world-leading tech'},{flag:'🇬🇧',name:'United Kingdom',reason:'London tech hub, fintech, gaming'},{flag:'🇩🇪',name:'Germany',reason:'Strong engineering & tech sector'},{flag:'🇨🇦',name:'Canada',reason:'AI research hubs, Toronto, Vancouver'},{flag:'🇸🇬',name:'Singapore',reason:'Asia tech gateway, excellent salaries'},{flag:'🇦🇺',name:'Australia',reason:'Growing tech scene, high quality of life'}],
+  eng:  [{flag:'🇩🇪',name:'Germany',reason:'World-class engineering, manufacturing'},{flag:'🇯🇵',name:'Japan',reason:'Robotics, automotive, precision engineering'},{flag:'🇺🇸',name:'United States',reason:'Diverse industries, strong salaries'},{flag:'🇳🇱',name:'Netherlands',reason:'Infrastructure, water engineering excellence'},{flag:'🇰🇷',name:'South Korea',reason:'Electronics, automotive, semiconductor'},{flag:'🇦🇪',name:'UAE',reason:'Mega construction projects, high salaries'}],
+  med:  [{flag:'🇺🇸',name:'United States',reason:'Highest physician salaries globally'},{flag:'🇩🇪',name:'Germany',reason:'World-class healthcare system'},{flag:'🇬🇧',name:'United Kingdom',reason:'NHS, world-leading research hospitals'},{flag:'🇨🇭',name:'Switzerland',reason:'Top salaries, research excellence'},{flag:'🇦🇺',name:'Australia',reason:'Strong healthcare system, lifestyle'},{flag:'🇸🇪',name:'Sweden',reason:'Excellent work-life balance for doctors'}],
+  biz:  [{flag:'🇺🇸',name:'United States',reason:'Wall Street, Silicon Valley, Fortune 500'},{flag:'🇬🇧',name:'United Kingdom',reason:'London financial district, global hub'},{flag:'🇸🇬',name:'Singapore',reason:'Asia business gateway'},{flag:'🇦🇪',name:'UAE',reason:'Tax-free income, global trading hub'},{flag:'🇨🇭',name:'Switzerland',reason:'Banking, finance, luxury brands'},{flag:'🇭🇰',name:'Hong Kong',reason:'Asia-Pacific financial centre'}],
+  law:  [{flag:'🇺🇸',name:'United States',reason:'Highest lawyer salaries globally'},{flag:'🇬🇧',name:'United Kingdom',reason:'Common law hub, international arbitration'},{flag:'🇨🇭',name:'Switzerland',reason:'International courts, diplomacy'},{flag:'🇧🇪',name:'Belgium',reason:'EU institutions, international law'},{flag:'🇳🇱',name:'Netherlands',reason:'International Court of Justice, The Hague'},{flag:'🇦🇺',name:'Australia',reason:'Strong legal market, excellent lifestyle'}],
+  arts: [{flag:'🇺🇸',name:'United States',reason:'Hollywood, Madison Avenue, NYC design'},{flag:'🇯🇵',name:'Japan',reason:'Anime, manga, game design innovation'},{flag:'🇫🇷',name:'France',reason:'Fashion, luxury branding, fine arts'},{flag:'🇬🇧',name:'United Kingdom',reason:'London creative industries hub'},{flag:'🇩🇰',name:'Denmark',reason:'Design excellence, Scandinavian aesthetics'},{flag:'🇳🇱',name:'Netherlands',reason:'Graphic design, architecture heritage'}],
+  sci:  [{flag:'🇺🇸',name:'United States',reason:'NASA, MIT, Caltech, research funding'},{flag:'🇩🇪',name:'Germany',reason:'Max Planck, research excellence'},{flag:'🇬🇧',name:'United Kingdom',reason:'Oxford, Cambridge, Nature journal'},{flag:'🇨🇭',name:'Switzerland',reason:'CERN, ETH Zurich, Nobel laureates'},{flag:'🇯🇵',name:'Japan',reason:'Physics, robotics, materials science'},{flag:'🇦🇺',name:'Australia',reason:'Growing research funding, CSIRO'}],
+  psych:[{flag:'🇺🇸',name:'United States',reason:'Highest therapist demand, leading research'},{flag:'🇬🇧',name:'United Kingdom',reason:'NHS mental health, Oxford research'},{flag:'🇩🇪',name:'Germany',reason:'Strong welfare state, good salaries'},{flag:'🇨🇦',name:'Canada',reason:'Universal healthcare, mental health focus'},{flag:'🇦🇺',name:'Australia',reason:'Psychology highly valued, good pay'},{flag:'🇳🇱',name:'Netherlands',reason:'Progressive mental health approach'}],
+  edu:  [{flag:'🇫🇮',name:'Finland',reason:"World's #1 education system"},{flag:'🇸🇬',name:'Singapore',reason:'Top global education rankings'},{flag:'🇨🇦',name:'Canada',reason:'Welcoming to educators, diverse'},{flag:'🇦🇺',name:'Australia',reason:'Strong demand for teachers, lifestyle'},{flag:'🇳🇿',name:'New Zealand',reason:'Innovative education, nature & culture'},{flag:'🇬🇧',name:'United Kingdom',reason:'Diverse schools, international schools abroad'}],
+  env:  [{flag:'🇩🇰',name:'Denmark',reason:'Global leader in renewable energy'},{flag:'🇳🇴',name:'Norway',reason:'Sustainability, conservation, fjords'},{flag:'🇳🇱',name:'Netherlands',reason:'Water management, climate adaptation'},{flag:'🇩🇪',name:'Germany',reason:'Energiewende, green technology'},{flag:'🇨🇦',name:'Canada',reason:'Environmental policy, vast natural resources'},{flag:'🇳🇿',name:'New Zealand',reason:'Conservation, clean energy commitment'}]
+};
+
+// ============================================================
+// STATE
+// ============================================================
+var state={qIndex:0,answers:[],scores:{},topDegree:null};
+
+function initScores(){
+  state.scores={};
+  DEGREES.forEach(function(d){state.scores[d.id]=1/DEGREES.length;});
+}
+
+function traitScore(d,trait){
+  var map={
+    math:d.traits.math, hands_on:d.traits.hands_on, language:d.traits.language,
+    arts:d.traits.arts, analytical:d.traits.analytical, social:d.traits.social,
+    business:d.traits.business, science:d.traits.science, nature:d.traits.nature,
+    cs_interest:   d.id==='cs'?10    :d.id==='eng'?6   :2,
+    med_interest:  d.id==='med'?10   :d.id==='sci'?5   :2,
+    law_interest:  d.id==='law'?10   :d.id==='psych'?5 :2,
+    psych_interest:d.id==='psych'?10 :d.id==='med'?5   :2,
+    eng_interest:  d.id==='eng'?10   :d.id==='cs'?5    :2,
+    edu_interest:  d.id==='edu'?10   :d.id==='psych'?5 :2,
+    solo:          d.traits.analytical*0.8
+  };
+  return map[trait]!==undefined ? map[trait] : 5;
+}
+
+function updateBayes(trait,val){
+  var total=0,lk={};
+  DEGREES.forEach(function(d){
+    var n=traitScore(d,trait)/10,l;
+    if(val>=0.8)      l=0.3+0.7*n;
+    else if(val>=0.4) l=0.5;
+    else              l=0.3+0.7*(1-n);
+    lk[d.id]=state.scores[d.id]*l; total+=lk[d.id];
+  });
+  DEGREES.forEach(function(d){state.scores[d.id]=lk[d.id]/total;});
+}
+
+// ============================================================
+// QUIZ
+// ============================================================
+function startQuiz(){
+  initScores(); state.qIndex=0; state.answers=[];
+
+  // Create quiz tab
+  tabs = [];
+  var homeId = createTab('hero', '🏠 Home', null);
+  // don't open home tab for hero itself, just set up the quiz tab
+  var quizId = createTab('app', '📝 Quiz #1', snapshotState());
+  activeTabId = quizId;
+  renderTabBar();
+
+  showPage('app', true);
+  document.getElementById('q-total').textContent=QUESTIONS.length;
+  renderQuestion();
+  broadcast('start');
+  window.scrollTo({top:0});
+}
+
+function renderQuestion(){
+  var q=QUESTIONS[state.qIndex];
+  document.getElementById('q-num').textContent='QUESTION '+String(state.qIndex+1).padStart(2,'0');
+  document.getElementById('q-text').textContent=q.text;
+  document.getElementById('q-sub').textContent=q.sub;
+  document.getElementById('q-current').textContent=state.qIndex+1;
+  var pct=Math.round((state.qIndex/QUESTIONS.length)*100);
+  document.getElementById('q-pct').textContent=pct+'%';
+  document.getElementById('progress-fill').style.width=pct+'%';
+  renderBayesBars('bayes-bars',5);
+  var card=document.getElementById('q-card');
+  card.style.opacity='0'; card.style.transform='translateY(16px)';
+  setTimeout(function(){card.style.transition='all 0.4s ease';card.style.opacity='1';card.style.transform='translateY(0)';},50);
+}
+
+function renderBayesBars(id,n){
+  var sorted=Object.entries(state.scores).sort(function(a,b){return b[1]-a[1];}).slice(0,n);
+  var max=sorted[0][1];
+  var cols=['#00d4ff','#7c3aed','#10b981','#f59e0b','#ef4444'];
+  var el=document.getElementById(id);
+  if(!el)return;
+  el.innerHTML=sorted.map(function(e,i){
+    var deg=DEGREES.find(function(d){return d.id===e[0];}),pct=Math.round(e[1]*100);
+    return '<div class="bayes-bar-row"><span class="bayes-bar-label">'+deg.emoji+' '+deg.name+'</span>'+
+      '<div class="bayes-bar-track"><div class="bayes-bar-fill" style="width:'+Math.round(e[1]/max*100)+'%;background:'+cols[i]+'"></div></div>'+
+      '<span class="bayes-bar-pct">'+pct+'%</span></div>';
+  }).join('');
+}
+
+function answer(val){
+  var q=QUESTIONS[state.qIndex],nv=val==='yes'?1:val==='maybe'?0.5:0;
+  // Capture PRIOR before updating
+  var priorSnapshot = JSON.parse(JSON.stringify(state.scores));
+  state.answers.push({q:q,val:nv,answer:val});
+  updateBayes(q.trait,nv);
+  state.qIndex++;
+  // Now state.scores = posterior; priorSnapshot = prior
+  var bayesStep = computeBayesStep(q.trait, nv, priorSnapshot, state.scores);
+  broadcast('answer',{
+    lastAnswer:{question:q.text,trait:q.trait,val:nv,label:val},
+    bayesStep: bayesStep
+  });
+  if(state.qIndex>=QUESTIONS.length){
+    showResults();
+  } else {
+    renderQuestion();
+  }
+}
+
+function computeBayesStep(trait, val, priorScores, posteriorScores){
+  var result=[];
+  DEGREES.forEach(function(d){
+    var n=traitScore(d,trait)/10, l;
+    if(val>=0.8)      l=0.3+0.7*n;
+    else if(val>=0.4) l=0.5;
+    else              l=0.3+0.7*(1-n);
+    result.push({
+      id:d.id, name:d.name, emoji:d.emoji, color:d.color,
+      prior:     parseFloat((priorScores[d.id]||0).toFixed(4)),
+      likelihood:parseFloat(l.toFixed(4)),
+      posterior: parseFloat((posteriorScores[d.id]||0).toFixed(4))
+    });
+  });
+  return result;
+}
+
+// ============================================================
+// RESULTS — open in new tab
+// ============================================================
+function showResults(){
+  // Save state snapshot for this results tab
+  var snap = snapshotState();
+
+  // Open new tab for results
+  var label = '📊 Rezultate';
+  var id = createTab('results', label, snap);
+  activeTabId = id;
+  renderTabBar();
+
+  showPage('results', true);
+  _renderResults();
+  broadcast('results');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function _renderResults(){
+  var sorted=Object.entries(state.scores).sort(function(a,b){return b[1]-a[1];});
+  var top3=sorted.slice(0,3).map(function(e){return DEGREES.find(function(d){return d.id===e[0];});});
+  state.topDegree=top3[0];
+
+  var conf=Math.min(Math.round(state.scores[top3[0].id]*250)+52,94);
+  setTimeout(function(){
+    var cn=document.getElementById('conf-num');
+    var cd=document.getElementById('conf-degree');
+    var cds=document.getElementById('conf-desc');
+    var cc=document.getElementById('conf-circle');
+    if(!cn)return;
+    cn.textContent=conf+'%';
+    cd.textContent=top3[0].emoji+' '+top3[0].name;
+    cds.textContent=top3[0].desc;
+    cc.style.transition='stroke-dashoffset 1.5s ease';
+    cc.style.strokeDashoffset=251-(conf/100)*251;
+  },300);
+
+  var dg=document.getElementById('degree-grid');
+  if(!dg)return;
+  dg.innerHTML=top3.map(function(d,i){
+    var dp=Math.min(Math.round(state.scores[d.id]*100)*2+40-i*12,97-i*8);
+    return '<div class="degree-card '+(i===0?'rank1':'')+'" onclick="selectDegree(\''+d.id+'\')" style="border-color:'+(i===0?d.color:'var(--border)')+';">'+
+      '<div class="degree-emoji">'+d.emoji+'</div>'+
+      '<div class="degree-name">'+d.name+'</div>'+
+      '<div class="degree-score-label">Match Score</div>'+
+      '<div class="degree-score-bar"><div class="degree-score-fill" style="width:0%;background:'+d.color+'" data-t="'+dp+'"></div></div>'+
+      '<div class="degree-pct" style="color:'+d.color+'">'+dp+'%</div></div>';
+  }).join('');
+  setTimeout(function(){
+    document.querySelectorAll('.degree-score-fill').forEach(function(el){el.style.transition='width 1.2s ease';el.style.width=el.dataset.t+'%';});
+  },400);
+
+  document.getElementById('dc1').textContent=top3[0].emoji+' '+top3[0].name.split(' ')[0];
+  document.getElementById('dc2').textContent=top3[1].emoji+' '+top3[1].name.split(' ')[0];
+  document.getElementById('dc3').textContent=top3[2].emoji+' '+top3[2].name.split(' ')[0];
+  buildWSM(top3);
+  renderBayesBars('result-bayes-bars',10);
+  runMC(top3);
+  buildAHP();
+}
+
+function selectDegree(id){
+  state.topDegree=DEGREES.find(function(d){return d.id===id;});
+  goToBranch2();
+}
+
+function buildWSM(top3){
+  var crit=[
+    {label:'Analytical',   key:'analytical',weight:0.20},
+    {label:'Math Ability', key:'math',       weight:0.18},
+    {label:'Social Skills',key:'social',     weight:0.15},
+    {label:'Creativity',   key:'creative',   weight:0.12},
+    {label:'Science',      key:'science',    weight:0.15},
+    {label:'Language',     key:'language',   weight:0.10},
+    {label:'Business',     key:'business',   weight:0.10}
+  ];
+  var rows=crit.map(function(c){
+    var w=top3.map(function(d){return((d.traits[c.key]||5)*c.weight).toFixed(2);});
+    return '<tr><td>'+c.label+'</td><td style="color:var(--muted)">'+c.weight.toFixed(2)+'</td>'+w.map(function(v){return'<td class="cell-score">'+v+'</td>';}).join('')+'</tr>';
+  });
+  var totals=top3.map(function(d){return crit.reduce(function(s,c){return s+(d.traits[c.key]||5)*c.weight;},0).toFixed(2);});
+  var wb=document.getElementById('wsm-body');
+  if(wb) wb.innerHTML=rows.join('')+'<tr style="border-top:2px solid var(--border)"><td style="font-weight:700">TOTAL</td><td>—</td>'+totals.map(function(t){return'<td class="cell-total">'+t+'</td>';}).join('')+'</tr>';
+}
+
+function runMC(top3){
+  var canvas=document.getElementById('mc-canvas');
+  if(!canvas)return;
+  var ctx=canvas.getContext('2d');
+  var W=(canvas.parentElement.offsetWidth||500)-40;
+  canvas.width=W; canvas.height=180;
+  var N=10000,bins={};
+  top3.forEach(function(d){bins[d.id]=new Array(20).fill(0);});
+  for(var i=0;i<N;i++) top3.forEach(function(d){var s=Math.max(0,Math.min(1,state.scores[d.id]+(Math.random()-0.5)*0.3));bins[d.id][Math.min(19,Math.floor(s*20))]++;});
+  var mx=Math.max.apply(null,top3.reduce(function(a,d){return a.concat(bins[d.id]);},[]));
+  var cols=[top3[0].color,top3[1].color,top3[2].color],bw=W/20,fr=0,tot=40;
+  function ani(){
+    ctx.clearRect(0,0,W,180); var p=Math.min(fr/tot,1);
+    for(var b=0;b<20;b++) top3.forEach(function(d,di){var h=(bins[d.id][b]/mx)*140*p;ctx.fillStyle=cols[di]+'70';ctx.fillRect(b*bw+di*(bw/3-1),160-h,bw/3-2,h);});
+    ctx.strokeStyle='rgba(255,255,255,0.1)';ctx.beginPath();ctx.moveTo(0,160);ctx.lineTo(W,160);ctx.stroke();
+    top3.forEach(function(d,i){ctx.fillStyle=cols[i];ctx.fillRect(10+i*140,168,10,10);ctx.fillStyle='rgba(200,200,200,0.7)';ctx.font='10px JetBrains Mono,monospace';ctx.fillText(d.name,24+i*140,177);});
+    fr++;
+    if(fr<=tot)requestAnimationFrame(ani);
+    else{var ss=document.getElementById('sim-status');if(ss)ss.textContent='\u2713 '+N.toLocaleString()+' prova te kompletuara \u2014 histogrami tregon probabilitetin me te afert';}
+  }
+  ani();
+}
+
+function buildAHP(){
+  var c=[{label:'Job Security',val:0.28},{label:'Salary Potential',val:0.24},{label:'Personal Passion',val:0.20},{label:'Work-Life Balance',val:0.14},{label:'Social Impact',val:0.09},{label:'Career Variety',val:0.05}];
+  var ag=document.getElementById('ahp-grid');
+  if(ag) ag.innerHTML=c.map(function(x){
+    return '<div class="ahp-row"><span class="ahp-label">'+x.label+'</span><div class="ahp-bar-track"><div class="ahp-bar-fill" style="width:'+(x.val*100)+'%"></div></div><span class="ahp-val">'+Math.round(x.val*100)+'%</span></div>';
+  }).join('');
+}
+
+// ============================================================
+// BRANCH 2 — open in new tab
+// ============================================================
+function goToBranch2(){
+  var snap = snapshotState();
+  var deg = state.topDegree || DEGREES[0];
+  var label = '💼 ' + deg.name.split(' ')[0];
+
+  var id = createTab('branch2', label, snap);
+  activeTabId = id;
+  renderTabBar();
+
+  showPage('branch2', true);
+  _renderBranch2();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function _renderBranch2(){
+  var deg=state.topDegree||DEGREES[0];
+  var data=CAREER_DATA[deg.id]||CAREER_DATA.cs;
+  var ctrs=COUNTRIES[deg.id]||COUNTRIES.cs;
+  var ct=document.getElementById('chosen-tag');
+  if(ct) ct.textContent=deg.emoji+' '+deg.name;
+
+  function jobCard(j){
+    return '<div class="job-card">'+
+      '<div class="job-card-accent-bar" style="background:linear-gradient(90deg,'+deg.color+',#7c3aed)"></div>'+
+      '<div class="job-card-body">'+
+      '<div class="job-card-top">'+
+        '<div class="job-emoji-wrap" style="border-color:'+deg.color+'33;box-shadow:0 0 16px '+deg.color+'18">'+j.emoji+'</div>'+
+        '<div><div class="job-title">'+j.title+'</div><span class="job-type-badge">'+j.type+'</span></div>'+
+      '</div>'+
+      '<div class="job-divider"></div>'+
+      '<div class="job-stats">'+
+        '<span class="job-stat js-salary">💰 '+j.salary+'</span>'+
+        '<span class="job-stat js-growth">'+j.growth+'</span>'+
+        '<span class="job-stat js-remote">'+j.remote+'</span>'+
+      '</div>'+
+      '</div></div>';
+  }
+
+  var jg=document.getElementById('job-grid');
+  var og=document.getElementById('opps-grid');
+  var cg2=document.getElementById('country-grid');
+  if(jg) jg.innerHTML=data.jobs.map(jobCard).join('');
+  if(og) og.innerHTML=data.opps.map(jobCard).join('');
+  if(cg2) cg2.innerHTML=ctrs.map(function(c){
+    return '<div class="country-card">'+
+      '<span class="country-flag">'+c.flag+'</span>'+
+      '<div class="country-name">'+c.name+'</div>'+
+      '<div class="country-reason">'+c.reason+'</div>'+
+    '</div>';
+  }).join('');
+  setTimeout(function(){drawTree(deg,data,ctrs);},180);
+}
+
+function drawTree(deg,data,ctrs){
+  var colsEl=document.getElementById('tree-cols');
+  var svgEl=document.getElementById('tree-svg');
+  var wrap=document.getElementById('tree-svg-wrap');
+  if(!colsEl||!svgEl)return;
+
+  var LEAF_COLORS={careers:'#00d4ff',countries:'#10b981',opps:'#f59e0b'};
+  var LEAF_EMOJIS_CAREERS=['👨‍💻','🤖','🔐','📊','🎨','☁️','🔧','🚀'];
+  var LEAF_EMOJIS_COUNTRIES=['🌍','🌎','🌏','🗺️','✈️','🏛️'];
+  var LEAF_EMOJIS_OPPS=['🎓','💡','🛠️'];
+
+  var branches=[
+    {
+      id:'careers',
+      label:'💼 Karrierat',
+      cls:'tree-branch-careers',
+      color:'#00d4ff',
+      items: data.jobs.slice(0,5).map(function(j,i){return{text:j.title,emoji:j.emoji||LEAF_EMOJIS_CAREERS[i%8]};})
+    },
+    {
+      id:'countries',
+      label:'🌍 Vendet',
+      cls:'tree-branch-countries',
+      color:'#10b981',
+      items: ctrs.slice(0,4).map(function(c,i){return{text:c.name,emoji:c.flag||LEAF_EMOJIS_COUNTRIES[i%6]};})
+    },
+    {
+      id:'opps',
+      label:'📈 Mundësitë',
+      cls:'tree-branch-opps',
+      color:'#f59e0b',
+      items: data.opps.map(function(o,i){return{text:o.title,emoji:o.emoji||LEAF_EMOJIS_OPPS[i%3]};})
+    }
+  ];
+
+  // ---- Build DOM ----
+  colsEl.innerHTML='';
+
+  // ROOT COLUMN
+  var rootCol=document.createElement('div');
+  rootCol.className='tree-col tree-col-root';
+  rootCol.innerHTML=
+    '<div class="tree-root-node" id="tree-root" style="border-color:'+deg.color+';box-shadow:0 0 30px '+deg.color+'33,inset 0 1px 0 rgba(255,255,255,0.06)">'+
+      '<span class="tree-root-emoji">'+deg.emoji+'</span>'+
+      '<div class="tree-root-name">'+deg.name+'</div>'+
+      '<div class="tree-root-sub" style="color:'+deg.color+'">DIPLOM\u00cbN TENDE</div>'+
+    '</div>';
+  colsEl.appendChild(rootCol);
+
+  // SPACER
+  var sp1=document.createElement('div');sp1.className='tree-col-spacer';colsEl.appendChild(sp1);
+
+  // MID COLUMN (branch headers)
+  var midCol=document.createElement('div');
+  midCol.className='tree-col tree-col-mid';
+  midCol.style.gap='48px';
+  branches.forEach(function(br){
+    var d=document.createElement('div');
+    d.className='tree-branch-node '+br.cls;
+    d.id='tree-branch-'+br.id;
+    d.innerHTML='<span>'+br.label+'</span>';
+    midCol.appendChild(d);
+  });
+  colsEl.appendChild(midCol);
+
+  // SPACER
+  var sp2=document.createElement('div');sp2.className='tree-col-spacer';colsEl.appendChild(sp2);
+
+  // LEAVES COLUMN
+  var leavesCol=document.createElement('div');
+  leavesCol.className='tree-col tree-col-leaves';
+  leavesCol.style.gap='8px';
+
+  // We'll group leaves by branch using spacers between groups
+  branches.forEach(function(br,bi){
+    if(bi>0){
+      var spacerLeaf=document.createElement('div');
+      spacerLeaf.style.height='20px';
+      leavesCol.appendChild(spacerLeaf);
+    }
+    br.items.forEach(function(item,ii){
+      var leaf=document.createElement('div');
+      leaf.className='tree-leaf';
+      leaf.id='tree-leaf-'+br.id+'-'+ii;
+      leaf.style.setProperty('--leaf-color',br.color);
+      leaf.style.animationDelay=(bi*0.1+ii*0.05+0.2)+'s';
+      leaf.innerHTML=
+        '<span style="position:absolute;left:0;top:0;bottom:0;width:3px;background:'+br.color+';border-radius:3px 0 0 3px;"></span>'+
+        '<span class="tree-leaf-emoji">'+item.emoji+'</span>'+
+        '<span class="tree-leaf-text">'+item.text+'</span>';
+      leavesCol.appendChild(leaf);
+    });
+  });
+  colsEl.appendChild(leavesCol);
+
+  // ---- Draw SVG connectors after layout ----
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      _drawTreeConnectors(deg,branches,svgEl,wrap);
+    });
+  });
+}
+
+function _drawTreeConnectors(deg,branches,svgEl,wrap){
+  svgEl.innerHTML='';
+  var wrapRect=wrap.getBoundingClientRect();
+  var wrapScrollLeft=wrap.scrollLeft||0;
+
+  function relRect(el){
+    var r=el.getBoundingClientRect();
+    return{
+      left:r.left-wrapRect.left+wrapScrollLeft,
+      top:r.top-wrapRect.top,
+      right:r.right-wrapRect.left+wrapScrollLeft,
+      bottom:r.bottom-wrapRect.top,
+      width:r.width,height:r.height,
+      cx:r.left-wrapRect.left+wrapScrollLeft+r.width/2,
+      cy:r.top-wrapRect.top+r.height/2
+    };
+  }
+
+  // Set SVG size to match wrapper
+  var totalH=wrap.offsetHeight||500;
+  svgEl.setAttribute('viewBox','0 0 '+wrap.scrollWidth+' '+totalH);
+  svgEl.style.width=wrap.scrollWidth+'px';
+  svgEl.style.height=totalH+'px';
+
+  var rootEl=document.getElementById('tree-root');
+  if(!rootEl)return;
+  var rootR=relRect(rootEl);
+
+  // Animated path helper
+  function makePath(d,color,delay){
+    var path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',d);
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke',color);
+    path.setAttribute('stroke-width','1.5');
+    path.setAttribute('stroke-linecap','round');
+    path.setAttribute('opacity','0.55');
+    // dash animation
+    var len=300;
+    path.setAttribute('stroke-dasharray',len);
+    path.setAttribute('stroke-dashoffset',len);
+    path.style.transition='stroke-dashoffset 0.6s ease '+(delay||0)+'s';
+    svgEl.appendChild(path);
+    requestAnimationFrame(function(){requestAnimationFrame(function(){
+      path.setAttribute('stroke-dashoffset','0');
+    });});
+    return path;
+  }
+
+  // Dot helper
+  function makeDot(x,y,color,delay){
+    var c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r','3.5');
+    c.setAttribute('fill',color);c.setAttribute('opacity','0');
+    c.style.transition='opacity 0.3s ease '+(delay+0.5)+'s';
+    svgEl.appendChild(c);
+    requestAnimationFrame(function(){requestAnimationFrame(function(){c.setAttribute('opacity','0.9');});});
+  }
+
+  branches.forEach(function(br,bi){
+    var brEl=document.getElementById('tree-branch-'+br.id);
+    if(!brEl)return;
+    var brR=relRect(brEl);
+
+    // Root → Branch
+    var x1=rootR.right, y1=rootR.cy;
+    var x2=brR.left,    y2=brR.cy;
+    var cpx=(x1+x2)/2;
+    var d='M '+x1+' '+y1+' C '+cpx+' '+y1+' '+cpx+' '+y2+' '+x2+' '+y2;
+    makePath(d,br.color,bi*0.12);
+    makeDot(x2,y2,br.color,bi*0.12);
+
+    // Branch → Leaves
+    br.items.forEach(function(item,ii){
+      var leafEl=document.getElementById('tree-leaf-'+br.id+'-'+ii);
+      if(!leafEl)return;
+      var lR=relRect(leafEl);
+      var x3=brR.right, y3=brR.cy;
+      var x4=lR.left,   y4=lR.cy;
+      var cpx2=(x3+x4)/2;
+      var d2='M '+x3+' '+y3+' C '+cpx2+' '+y3+' '+cpx2+' '+y4+' '+x4+' '+y4;
+      var delay=bi*0.12+ii*0.06+0.18;
+      makePath(d2,br.color,delay);
+      makeDot(x4,y4,br.color,delay);
+    });
+  });
+
+  // Root dot
+  var rdot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  rdot.setAttribute('cx',rootR.right);rdot.setAttribute('cy',rootR.cy);
+  rdot.setAttribute('r','4');rdot.setAttribute('fill',deg.color);rdot.setAttribute('opacity','0.9');
+  svgEl.appendChild(rdot);
+
+  // Label
+  var lbl=document.createElementNS('http://www.w3.org/2000/svg','text');
+  lbl.setAttribute('x','8');lbl.setAttribute('y',totalH-8);
+  lbl.setAttribute('fill','#475569');lbl.setAttribute('font-size','9');
+  lbl.setAttribute('font-family','JetBrains Mono,monospace');
+  lbl.textContent='DECISION TREE \u2014 Diplom\u00eb \u2192 Kategori \u2192 Rrug\u00eb Specifike';
+  svgEl.appendChild(lbl);
+}
+
+// ============================================================
+// BROADCAST — works via localStorage (file:// compatible)
+// + BroadcastChannel as bonus for same-origin server use
+// ============================================================
+var _bc = null;
+try{ _bc = new BroadcastChannel('pathfinder_spektator'); }catch(e){}
+
+function broadcast(type, extra){
+  var msg = Object.assign({
+    type:type,
+    scores:JSON.parse(JSON.stringify(state.scores)),
+    qIndex:state.qIndex,
+    totalQ:QUESTIONS.length,
+    answers:state.answers.slice(),
+    currentQuestion: state.qIndex < QUESTIONS.length ? QUESTIONS[state.qIndex] : null,
+    topDegree:state.topDegree?state.topDegree.id:null,
+    ts:Date.now()
+  }, extra||{});
+  // Primary: localStorage (works with file://)
+  try{
+    localStorage.setItem('pf_live', JSON.stringify(msg));
+    // Trigger storage event by toggling a ping key
+    localStorage.setItem('pf_ping', Date.now().toString());
+  }catch(e){}
+  // Secondary: BroadcastChannel (works on server)
+  if(_bc){ try{ _bc.postMessage(msg); }catch(e){} }
+}
+
+function openSpectator(){
+  broadcast('ping');
+  var w = window.open('spectator.html','pathfinder_spectator_win',
+    'width=1280,height=820,menubar=no,toolbar=no,location=no,scrollbars=yes');
+  if(!w){ alert('Lejo pop-ups për këtë faqe në browser-in tënd!'); }
+}
+
+// ============================================================
+// NAVIGATION & RESTART
+// ============================================================
+function restart(){
+  broadcast('restart');
+  state={qIndex:0,answers:[],scores:{},topDegree:null};
+  tabs=[]; activeTabId=null; tabCounter=0;
+  renderTabBar();
+  ['app','results','branch2'].forEach(function(p){document.getElementById(p).style.display='none';});
+  document.getElementById('hero').style.display='flex';
+  window.scrollTo({top:0});
+}
+
+window.addEventListener('resize',function(){
+  if(document.getElementById('branch2').style.display!=='none'&&state.topDegree){
+    var d=CAREER_DATA[state.topDegree.id]||CAREER_DATA.cs,c=COUNTRIES[state.topDegree.id]||COUNTRIES.cs;
+    setTimeout(function(){
+      drawTree(state.topDegree,d,c);
+    },150);
+  }
+});
+</script>
+</body>
+</html>

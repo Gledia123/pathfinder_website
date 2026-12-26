@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PathFinder :: runtime.exec() :: spectator_mode</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,300;0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0d0d;
+  --bg2:#111;
+  --line:#1a1a1a;
+  --gutter:#1e1e1e;
+  --panel:#141414;
+  --border:#222;
+  /* syntax colors */
+  --kw:#c586c0;      /* keyword – purple */
+  --fn:#dcdcaa;      /* function – yellow */
+  --str:#ce9178;     /* string – orange */
+  --num:#b5cea8;     /* number – green */
+  --cmt:#608b4e;     /* comment – olive green */
+  --cmt2:#4a7a3d;
+  --var:#9cdcfe;     /* variable – light blue */
+  --type:#4ec9b0;    /* type – teal */
+  --op:#d4d4d4;      /* operator – white */
+  --dim:#555;
+  --err:#f44747;     /* error red */
+  --accent:#00ff88;  /* terminal green */
+  --accent2:#569cd6; /* keyword blue */
+  --gold:#ffd700;
+  --text:#d4d4d4;
+  --cursor:#00ff88;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:'Fira Code',monospace;font-size:12px;cursor:default;}
+
+/* ── MATRIX RAIN BG ── */
+#rain-canvas{position:fixed;inset:0;z-index:0;opacity:0.04;pointer-events:none;}
+
+/* ── ROOT LAYOUT ── */
+#root{position:relative;z-index:1;display:grid;height:100vh;
+  grid-template-rows:32px 2px 1fr 24px;overflow:hidden;}
+
+/* ── TITLE BAR (IDE-style) ── */
+#titlebar{
+  display:flex;align-items:center;gap:0;
+  background:#1e1e1e;border-bottom:1px solid #333;
+  padding:0;overflow:hidden;user-select:none;
+}
+.tb-dots{display:flex;gap:6px;padding:0 14px;flex-shrink:0;}
+.tb-dot{width:12px;height:12px;border-radius:50%;}
+.tb-dot.r{background:#ff5f57;}.tb-dot.y{background:#febc2e;}.tb-dot.g{background:#28c840;}
+.tb-tabs{display:flex;align-items:stretch;flex:1;overflow:hidden;}
+.tb-tab{
+  display:flex;align-items:center;gap:7px;padding:0 14px;
+  font-size:11px;color:var(--dim);border-right:1px solid #333;
+  white-space:nowrap;cursor:pointer;position:relative;
+}
+.tb-tab.active{background:var(--bg);color:var(--text);}
+.tb-tab.active::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--accent2);}
+.tb-tab-icon{font-size:10px;}
+.tb-right{display:flex;align-items:center;gap:12px;padding:0 14px;margin-left:auto;flex-shrink:0;}
+.tb-badge{font-size:9px;letter-spacing:1px;color:var(--dim);padding:1px 7px;
+  border:1px solid #333;border-radius:2px;}
+.tb-live{display:flex;align-items:center;gap:5px;font-size:9px;}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#555;}
+.live-dot.on{background:var(--accent);box-shadow:0 0 6px var(--accent);animation:blink 1.2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+#t-stat{color:var(--dim);font-size:9px;letter-spacing:1px;}
+#t-stat.on{color:var(--accent);}
+
+/* ── PROGRESS ── */
+#prog{background:#1a1a1a;}
+#prog-fill{height:2px;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0%;
+  transition:width 0.6s ease;box-shadow:0 0 8px var(--accent2);}
+
+/* ── MAIN 3-COLUMN ── */
+#cols{display:grid;grid-template-columns:52px 1fr 360px 340px;height:100%;overflow:hidden;}
+
+/* ── FILE TREE (leftmost thin strip) ── */
+#filetree{
+  background:#1e1e1e;border-right:1px solid #333;
+  display:flex;flex-direction:column;align-items:center;padding-top:16px;gap:16px;
+}
+.ft-icon{font-size:16px;opacity:0.4;cursor:pointer;transition:opacity 0.2s;}
+.ft-icon:hover,.ft-icon.active{opacity:1;}
+.ft-sep{width:28px;height:1px;background:#333;}
+
+/* ── CODE EDITOR (center-left) ── */
+#editor{display:flex;flex-direction:column;border-right:1px solid #333;overflow:hidden;background:var(--bg);}
+.ed-header{
+  display:flex;align-items:center;gap:8px;padding:7px 14px;
+  background:#1e1e1e;border-bottom:1px solid #333;flex-shrink:0;
+}
+.ed-filename{font-size:11px;color:var(--fn);letter-spacing:0.5px;}
+.ed-badge{font-size:9px;color:var(--dim);padding:1px 6px;border:1px solid #333;border-radius:2px;margin-left:auto;}
+.ed-body{flex:1;overflow:hidden;display:flex;position:relative;}
+.ed-gutter{
+  width:46px;flex-shrink:0;background:var(--gutter);border-right:1px solid #1a1a1a;
+  padding:8px 0;overflow:hidden;
+}
+.ed-lines{width:100%;overflow:hidden;}
+.ln{
+  display:flex;height:19px;align-items:center;
+  padding-left:6px;font-size:11px;
+}
+.ln-num{
+  width:46px;flex-shrink:0;text-align:right;padding-right:14px;
+  color:#3a3a3a;font-size:10px;user-select:none;
+}
+.ln-code{flex:1;white-space:pre;font-size:11px;line-height:19px;letter-spacing:0.3px;padding-left:4px;}
+.ln.hl{background:rgba(255,255,255,0.03);}
+.ln.active-ln{background:rgba(86,156,214,0.06);}
+.ln.active-ln .ln-num{color:var(--text);}
+/* cursor blink on active line */
+.cursor-block{display:inline-block;width:7px;height:13px;background:var(--cursor);
+  animation:cblink 1s step-end infinite;vertical-align:middle;margin-left:1px;}
+@keyframes cblink{0%,100%{opacity:1;}50%{opacity:0;}}
+
+/* syntax */
+.kw{color:var(--kw);}.fn{color:var(--fn);}.str{color:var(--str);}
+.num{color:var(--num);}.cmt{color:var(--cmt);font-style:italic;}
+.var{color:var(--var);}.type{color:var(--type);}.op{color:var(--op);}
+.dim{color:var(--dim);}.err{color:var(--err);}
+.accent{color:var(--accent);}.a2{color:var(--accent2);}
+.gold{color:var(--gold);}
+.math{color:#e06c75;font-style:italic;}/* math formula color */
+.indent{display:inline-block;width:16px;}
+
+/* ── RIGHT PANEL (math + stats) ── */
+#rpanel{display:flex;flex-direction:column;border-right:1px solid #333;overflow:hidden;background:var(--panel);}
+.rp-tabs{display:flex;background:#1a1a1a;border-bottom:1px solid #333;flex-shrink:0;}
+.rp-tab{
+  padding:6px 14px;font-size:10px;color:var(--dim);cursor:pointer;
+  border-right:1px solid #333;letter-spacing:0.5px;transition:all 0.15s;
+}
+.rp-tab.active{color:var(--text);background:var(--panel);}
+.rp-body{flex:1;overflow-y:auto;padding:0;}
+.rp-body::-webkit-scrollbar{width:4px;}
+.rp-body::-webkit-scrollbar-thumb{background:#2a2a2a;}
+
+/* terminal block inside rpanel */
+.term-block{
+  background:var(--bg);border:1px solid #1f3a1f;border-radius:3px;
+  padding:10px 12px;margin:10px;font-size:11px;line-height:1.9;
+  position:relative;
+}
+.term-block::before{content:'$ ';color:var(--accent);font-weight:700;}
+.term-title{font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;
+  padding:8px 12px 4px;border-bottom:1px solid #1a1a1a;}
+.math-block{
+  background:#0d1117;border:1px solid #1e2a3a;border-radius:3px;
+  padding:10px 12px;margin:10px;font-size:11px;line-height:2;
+  font-family:'JetBrains Mono',monospace;
+}
+.prob-row{display:flex;align-items:center;gap:7px;padding:3px 12px;}
+.pr-em{width:18px;font-size:11px;flex-shrink:0;}
+.pr-nm{width:95px;font-size:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  flex-shrink:0;color:var(--var);}
+.pr-tr{flex:1;height:6px;background:#1a1a1a;border-radius:0;overflow:hidden;}
+.pr-fi{height:100%;transition:width 0.7s cubic-bezier(0.34,1.4,0.64,1);}
+.pr-pc{width:40px;text-align:right;font-size:10px;color:var(--num);}
+.pr-dl{width:32px;text-align:right;font-size:9px;}
+
+/* ── LOG PANEL (rightmost) ── */
+#logpanel{display:flex;flex-direction:column;overflow:hidden;background:var(--bg);}
+.log-header{
+  display:flex;align-items:center;gap:8px;padding:7px 12px;
+  background:#1a1a1a;border-bottom:1px solid #333;flex-shrink:0;
+}
+.log-title{font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;}
+.log-body{flex:1;overflow-y:auto;padding:6px 0;font-size:10.5px;line-height:1.8;}
+.log-body::-webkit-scrollbar{width:3px;}
+.log-body::-webkit-scrollbar-thumb{background:#222;}
+.log-line{
+  display:grid;grid-template-columns:42px 60px 1fr;
+  gap:8px;padding:1px 10px;
+  border-left:2px solid transparent;transition:background 0.1s;
+}
+.log-line:hover{background:#111;}
+.ll-num{color:#333;font-size:9px;text-align:right;}
+.ll-ts{color:#3a3a3a;font-size:9px;}
+.ll-txt{}
+.ll-a{color:var(--accent);border-left-color:var(--accent)!important;}
+.ll-b{color:var(--kw);border-left-color:var(--kw)!important;}
+.ll-s{color:var(--dim);}
+.ll-r{color:var(--gold);border-left-color:var(--gold)!important;}
+.ll-e{color:var(--err);}
+.ll-m{color:var(--type);}
+
+/* log section divider */
+.log-divider{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 10px;margin:2px 0;
+  font-size:9px;color:#2a2a2a;letter-spacing:1px;
+}
+.log-divider::after{content:'';flex:1;height:1px;background:#1a1a1a;}
+
+/* ── STATUS BAR ── */
+#statusbar{
+  display:flex;align-items:center;gap:0;
+  background:#007acc;font-size:10px;overflow:hidden;user-select:none;
+}
+.sb-item{padding:0 12px;height:100%;display:flex;align-items:center;gap:5px;
+  border-right:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.85);white-space:nowrap;}
+.sb-item.dim{background:rgba(0,0,0,0.15);color:rgba(255,255,255,0.5);}
+.sb-right{margin-left:auto;display:flex;}
+#sb-q{font-weight:600;}
+
+/* ── WAITING OVERLAY ── */
+#waiting{
+  position:fixed;inset:0;z-index:999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;font-family:'Fira Code',monospace;
+}
+.wait-term{
+  width:580px;max-width:90vw;
+  background:#0d0d0d;border:1px solid #2a2a2a;border-radius:4px;
+  overflow:hidden;
+}
+.wt-bar{background:#2d2d2d;padding:8px 12px;display:flex;align-items:center;gap:8px;}
+.wt-dots{display:flex;gap:5px;}
+.wt-dot{width:10px;height:10px;border-radius:50%;}
+.wt-title{font-size:10px;color:#666;margin:0 auto;}
+.wt-body{padding:20px 24px;line-height:2.2;}
+.wt-line{font-size:11px;}
+.wt-prompt{color:var(--accent);}
+.wt-cmd{color:var(--text);}
+.wt-out{color:var(--cmt);padding-left:16px;}
+.wt-warn{color:var(--gold);padding-left:16px;}
+.wt-cursor{animation:cblink 1s step-end infinite;}
+.wt-gap{height:10px;}
+
+/* ── ANIMATIONS ── */
+@keyframes slideIn{from{opacity:0;transform:translateY(-3px);}to{opacity:1;transform:translateY(0);}}
+.new-line{animation:slideIn 0.25s ease;}
+
+/* scrollbar global */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#2a2a2a;border-radius:2px;}
+</style>
+</head>
+<body>
+
+<canvas id="rain-canvas"></canvas>
+
+<div id="root">
+
+  <!-- TITLEBAR -->
+  <div id="titlebar">
+    <div class="tb-dots">
+      <div class="tb-dot r"></div>
+      <div class="tb-dot y"></div>
+      <div class="tb-dot g"></div>
+    </div>
+    <div class="tb-tabs">
+      <div class="tb-tab active"><span class="tb-tab-icon">🐍</span>bayes_engine.py</div>
+      <div class="tb-tab"><span class="tb-tab-icon">📐</span>wsm_matrix.py</div>
+      <div class="tb-tab"><span class="tb-tab-icon">🎲</span>monte_carlo.py</div>
+      <div class="tb-tab"><span class="tb-tab-icon">📊</span>ahp_weights.py</div>
+    </div>
+    <div class="tb-right">
+      <div class="tb-badge" id="t-q">Q 0 / 20</div>
+      <div class="tb-badge" id="t-time">00:00</div>
+      <div class="tb-live">
+        <div class="live-dot" id="ldot"></div>
+        <span id="t-stat">IDLE</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="prog"><div id="prog-fill"></div></div>
+
+  <!-- COLUMNS -->
+  <div id="cols">
+
+    <!-- FILE TREE STRIP -->
+    <div id="filetree">
+      <div class="ft-icon active" title="Explorer">📁</div>
+      <div class="ft-icon" title="Search">🔍</div>
+      <div class="ft-icon" title="Git">🌿</div>
+      <div class="ft-sep"></div>
+      <div class="ft-icon" title="Debug">🐛</div>
+      <div class="ft-icon" title="Extensions">🧩</div>
+    </div>
+
+    <!-- CODE EDITOR -->
+    <div id="editor">
+      <div class="ed-header">
+        <span style="color:var(--dim)">EXPLORER</span>
+        <span style="color:#555;margin:0 6px;">/</span>
+        <span class="ed-filename">bayes_engine.py</span>
+        <span style="color:var(--fn);margin-left:4px;">— PathFinder Runtime</span>
+        <span class="ed-badge" id="ed-status">● LIVE EXECUTION</span>
+      </div>
+      <div class="ed-body">
+        <div style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+          <div style="display:flex;flex:1;overflow:hidden;">
+            <div class="ed-gutter" id="ed-gutter"></div>
+            <div class="ed-lines" id="ed-lines" style="overflow-y:auto;flex:1;padding:8px 0;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: math + prob bars -->
+    <div id="rpanel">
+      <div class="rp-tabs">
+        <div class="rp-tab active">VARIABLES</div>
+        <div class="rp-tab">WATCH</div>
+        <div class="rp-tab">CALL STACK</div>
+      </div>
+      <div class="rp-body" id="rpbody">
+        <div class="term-title">// POSTERIOR PROBABILITIES — P(D|answers)</div>
+        <div id="probars" style="padding:6px 0;"></div>
+
+        <div class="term-title">// BAYES STEP — LAST UPDATE</div>
+        <div class="math-block" id="bayes-math">
+          <span class="cmt">// waiting for first answer...</span><br>
+          <span class="cmt">// P(D|A) = P(A|D) × P(D) / P(A)</span>
+        </div>
+
+        <div class="term-title">// WSM MATRIX</div>
+        <div style="overflow-x:auto;padding:0 10px 10px;">
+          <table id="wsm-tbl" style="width:100%;border-collapse:collapse;font-size:10px;">
+            <thead id="wsm-head"></thead>
+            <tbody id="wsm-body"></tbody>
+          </table>
+        </div>
+
+        <div class="term-title">// AHP WEIGHTS</div>
+        <div id="ahp-bars" style="padding:6px 12px 10px;"></div>
+
+        <div class="term-title">// MONTE CARLO — 3,000 trials</div>
+        <div style="padding:8px 10px 10px;">
+          <canvas id="mcc" height="70" style="display:block;width:100%;background:#0a0a0a;border:1px solid #1a1a1a;"></canvas>
+          <div style="font-size:9px;color:var(--dim);margin-top:4px;text-align:center;" id="mclbl">awaiting data...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOG PANEL -->
+    <div id="logpanel">
+      <div class="log-header">
+        <span class="log-title">OUTPUT / DEBUG CONSOLE</span>
+        <span style="margin-left:auto;font-size:9px;color:var(--dim);" id="log-count">0 lines</span>
+      </div>
+      <div class="log-body" id="logbody"></div>
+    </div>
+
+  </div>
+
+  <!-- STATUS BAR -->
+  <div id="statusbar">
+    <div class="sb-item">🐍 Python 3.11.4</div>
+    <div class="sb-item">UTF-8</div>
+    <div class="sb-item" id="sb-q">Ln 1, Col 1</div>
+    <div class="sb-item dim">pathfinder_runtime</div>
+    <div class="sb-right">
+      <div class="sb-item">Spaces: 4</div>
+      <div class="sb-item" id="sb-mem">MEM: 0 KB</div>
+      <div class="sb-item" id="sb-exec">EXEC: idle</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- WAITING OVERLAY -->
+<div id="waiting">
+  <div class="wait-term">
+    <div class="wt-bar">
+      <div class="wt-dots">
+        <div class="wt-dot" style="background:#ff5f57"></div>
+        <div class="wt-dot" style="background:#febc2e"></div>
+        <div class="wt-dot" style="background:#28c840"></div>
+      </div>
+      <div class="wt-title">pathfinder_spectator — bash</div>
+    </div>
+    <div class="wt-body">
+      <div class="wt-line"><span class="wt-prompt">user@pathfinder:~$ </span><span class="wt-cmd">python3 spectator.py --mode=live</span></div>
+      <div class="wt-line wt-out">[INFO] Initializing spectator daemon...</div>
+      <div class="wt-line wt-out">[INFO] BayesEngine v2.4.1 loaded</div>
+      <div class="wt-line wt-out">[INFO] Listening on channel: pathfinder_live</div>
+      <div class="wt-line wt-warn">[WARN] No active quiz session detected</div>
+      <div class="wt-line wt-warn">[WAIT] Polling for connection every 250ms...</div>
+      <div class="wt-gap"></div>
+      <div class="wt-line wt-out" style="color:#569cd6;">── HOW TO CONNECT ──────────────────────────</div>
+      <div class="wt-line wt-out">  1. Open <span style="color:#ce9178;">pathfinder.html</span> in the same browser</div>
+      <div class="wt-line wt-out">  2. Click <span style="color:#00ff88;">👁 Shiko Prapaskenën</span></div>
+      <div class="wt-line wt-out">  3. Both files must be in <span style="color:#ffd700;">the same folder</span></div>
+      <div class="wt-gap"></div>
+      <div class="wt-line"><span class="wt-prompt">user@pathfinder:~$ </span><span class="wt-cursor">█</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// MATRIX RAIN BACKGROUND
+// ═══════════════════════════════════════════════════════════
+(function(){
+  var cv=document.getElementById('rain-canvas'),ctx=cv.getContext('2d');
+  function resize(){cv.width=window.innerWidth;cv.height=window.innerHeight;}
+  resize();window.addEventListener('resize',resize);
+  var chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'+
+    '∑∏∫∂∆∇√∞≠≈≤≥±×÷αβγδεζηθλμπρστφψω<>=!@#$%^&*{}[]|;:,.~`?/\\';
+  var cols=Math.floor(window.innerWidth/14),drops=[];
+  for(var i=0;i<cols;i++) drops[i]=Math.random()*-50;
+  function draw(){
+    ctx.fillStyle='rgba(13,13,13,0.05)';
+    ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.font='13px Fira Code,monospace';
+    for(var i=0;i<drops.length;i++){
+      var ch=chars[Math.floor(Math.random()*chars.length)];
+      var x=i*14,y=drops[i]*14;
+      // vary colors between green and blue-ish
+      if(Math.random()>0.9) ctx.fillStyle='#00ff88';
+      else if(Math.random()>0.7) ctx.fillStyle='#569cd6';
+      else ctx.fillStyle='#00aa55';
+      ctx.fillText(ch,x,y);
+      if(y>cv.height&&Math.random()>0.975) drops[i]=0;
+      drops[i]+=0.5+Math.random()*0.3;
+    }
+  }
+  setInterval(draw,50);
+})();
+
+// ═══════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════
+var DEG=[
+  {id:'cs',   name:'CS',           full:'Shkenca Kompjuterike', emoji:'💻',color:'#00d4ff'},
+  {id:'eng',  name:'Eng',          full:'Inxhinieri',           emoji:'⚙️', color:'#f59e0b'},
+  {id:'med',  name:'Med',          full:'Mjekësi',             emoji:'🏥',color:'#f87171'},
+  {id:'biz',  name:'Biz',          full:'Biznes',              emoji:'📊',color:'#10b981'},
+  {id:'law',  name:'Law',          full:'Drejtësi',            emoji:'⚖️', color:'#a78bfa'},
+  {id:'arts', name:'Arts',         full:'Arte & Dizajn',       emoji:'🎨',color:'#f472b6'},
+  {id:'sci',  name:'Sci',          full:'Shkenca',             emoji:'🔬',color:'#22d3ee'},
+  {id:'psych',name:'Psych',        full:'Psikologji',          emoji:'🧠',color:'#c084fc'},
+  {id:'edu',  name:'Edu',          full:'Arsim',               emoji:'📚',color:'#fbbf24'},
+  {id:'env',  name:'Env',          full:'Mjedisi',             emoji:'🌿',color:'#34d399'}
+];
+var TR={
+  cs:{analytical:9,creative:6,social:4,math:9,science:7,language:3,business:5},
+  eng:{analytical:9,creative:7,social:4,math:9,science:8,language:2,business:4},
+  med:{analytical:8,creative:4,social:8,math:6,science:10,language:5,business:2},
+  biz:{analytical:7,creative:6,social:9,math:7,science:3,language:6,business:10},
+  law:{analytical:8,creative:5,social:8,math:3,science:2,language:10,business:6},
+  arts:{analytical:4,creative:10,social:6,math:3,science:2,language:6,business:4},
+  sci:{analytical:10,creative:6,social:3,math:9,science:10,language:3,business:2},
+  psych:{analytical:7,creative:6,social:9,math:5,science:7,language:7,business:4},
+  edu:{analytical:5,creative:7,social:10,math:4,science:4,language:8,business:3},
+  env:{analytical:8,creative:5,social:6,math:6,science:9,language:4,business:3}
+};
+var WSM_C=[
+  {l:'analytical',k:'analytical',w:0.20},
+  {l:'math',      k:'math',      w:0.18},
+  {l:'social',    k:'social',    w:0.15},
+  {l:'creative',  k:'creative',  w:0.12},
+  {l:'science',   k:'science',   w:0.15},
+  {l:'language',  k:'language',  w:0.10},
+  {l:'business',  k:'business',  w:0.10}
+];
+var AHP_C=[
+  {l:'job_security',    v:0.28},
+  {l:'salary_potential',v:0.24},
+  {l:'personal_passion',v:0.20},
+  {l:'work_life_balance',v:0.14},
+  {l:'social_impact',   v:0.09},
+  {l:'career_variety',  v:0.05}
+];
+
+// MATH FORMULA SNIPPETS — decorative but look real
+var MATH_FORMULAS=[
+  '# P(D|A) = [P(A|D) · P(D)] / Σ P(A|Dⱼ)·P(Dⱼ)',
+  '# λ_max = (1/n) · Σ (Aw)ᵢ/wᵢ   [AHP consistency]',
+  '# CI = (λ_max - n)/(n-1)   CR = CI/RI < 0.10',
+  '# WSM: S(aᵢ) = Σⱼ wⱼ · xᵢⱼ   where Σwⱼ = 1',
+  '# E[f(X)] ≈ (1/N)·ΣN f(xᵢ)   xᵢ ~ Uniform(0,1)',
+  '# posterior ∝ likelihood × prior',
+  '# H(X) = -Σ P(xᵢ)·log₂P(xᵢ)  [Shannon entropy]',
+  '# Bayes factor: B₁₂ = P(D|H₁)/P(D|H₂)',
+  '# Softmax: σ(z)ᵢ = e^zᵢ / Σⱼ e^zⱼ',
+  '# KL(P||Q) = Σ P(x)·log(P(x)/Q(x))',
+];
+
+// CODE TEMPLATES — fake "live code being written"
+function makeCodeLines(state, la, step){
+  var lines=[];
+  var q=state.qIndex, tot=state.totalQ;
+  var topSorted=Object.entries(state.scores||{}).sort(function(a,b){return b[1]-a[1];});
+  var top=topSorted[0]||['cs',0.1];
+  var t2=topSorted[1]||['eng',0.05];
+  var t3=topSorted[2]||['biz',0.03];
+  var td=getDeg(top[0])||DEG[0];
+  var td2=getDeg(t2[0])||DEG[1];
+  var td3=getDeg(t3[0])||DEG[2];
+
+  var trait=la?la.trait:'—';
+  var val=la?la.val:0;
+  var lk=step?(step.find(function(s){return s.id===top[0];})||{likelihood:0.5}).likelihood:0.5;
+  var prior=step?(step.find(function(s){return s.id===top[0];})||{prior:0.1}).prior:0.1;
+  var post=step?(step.find(function(s){return s.id===top[0];})||{posterior:0.1}).posterior:0.1;
+  var formula=MATH_FORMULAS[q%MATH_FORMULAS.length];
+
+  // line builder helpers
+  function L(code){lines.push(code);}
+  function B(){L('');}
+
+  // header block
+  L('<span class="cmt">#!/usr/bin/env python3</span>');
+  L('<span class="cmt"># pathfinder/bayes_engine.py — live runtime</span>');
+  L('<span class="cmt">'+formula+'</span>');
+  B();
+  L('<span class="kw">import</span> <span class="type">numpy</span> <span class="kw">as</span> <span class="var">np</span>');
+  L('<span class="kw">from</span> <span class="type">scipy</span> <span class="kw">import</span> <span class="fn">stats</span><span class="op">,</span> <span class="fn">linalg</span>');
+  L('<span class="kw">from</span> <span class="type">dataclasses</span> <span class="kw">import</span> <span class="fn">dataclass</span><span class="op">,</span> <span class="fn">field</span>');
+  B();
+  // state snapshot
+  L('<span class="cmt"># ── CURRENT STATE SNAPSHOT ──────────────────</span>');
+  L('<span class="var">QUESTION_INDEX</span>  <span class="op">=</span> <span class="num">'+q+'</span>  <span class="cmt"># of '+tot+'</span>');
+  L('<span class="var">PROGRESS</span>        <span class="op">=</span> <span class="num">'+(tot>0?(q/tot*100).toFixed(1):0)+'</span><span class="op">%</span>');
+  if(la){
+    L('<span class="var">LAST_TRAIT</span>      <span class="op">=</span> <span class="str">"'+trait+'"</span>');
+    L('<span class="var">RESPONSE_VALUE</span>  <span class="op">=</span> <span class="num">'+val+'</span>  <span class="cmt"># 1=yes 0.5=maybe 0=no</span>');
+  }
+  B();
+  // Bayes update block
+  L('<span class="kw">def</span> <span class="fn">bayesian_update</span><span class="op">(</span>');
+  L('    <span class="var">prior_dist</span><span class="op">:</span>  <span class="type">dict</span><span class="op">[</span><span class="type">str</span><span class="op">,</span> <span class="type">float</span><span class="op">],</span>');
+  L('    <span class="var">trait</span><span class="op">:</span>       <span class="type">str</span><span class="op">,</span>');
+  L('    <span class="var">response_val</span><span class="op">:</span> <span class="type">float</span>');
+  L('<span class="op">) -></span> <span class="type">dict</span><span class="op">[</span><span class="type">str</span><span class="op">,</span> <span class="type">float</span><span class="op">]:</span>');
+  L('    <span class="cmt">"""Bayes theorem: posterior ∝ likelihood × prior"""</span>');
+  L('    <span class="var">unnorm</span> <span class="op">=</span> <span class="op">{}</span>');
+  L('    <span class="kw">for</span> <span class="var">degree</span><span class="op">,</span> <span class="var">prior_p</span> <span class="kw">in</span> <span class="var">prior_dist</span><span class="op">.</span><span class="fn">items</span><span class="op">():</span>');
+  L('        <span class="var">n</span> <span class="op">=</span> <span class="fn">trait_strength</span><span class="op">(</span><span class="var">degree</span><span class="op">,</span> <span class="var">trait</span><span class="op">)</span> <span class="op">/</span> <span class="num">10.0</span>');
+  L('        <span class="var">lk</span> <span class="op">=</span> <span class="num">0.3</span> <span class="op">+</span> <span class="num">0.7</span> <span class="op">*</span> <span class="var">n</span>  <span class="kw">if</span> <span class="var">response_val</span> <span class="op">>=</span> <span class="num">0.8</span> \\');
+  L('             <span class="kw">else</span> <span class="num">0.5</span>       <span class="kw">if</span> <span class="var">response_val</span> <span class="op">>=</span> <span class="num">0.4</span> \\');
+  L('             <span class="kw">else</span> <span class="num">0.3</span> <span class="op">+</span> <span class="num">0.7</span> <span class="op">*</span> <span class="op">(</span><span class="num">1</span> <span class="op">-</span> <span class="var">n</span><span class="op">)</span>');
+  L('        <span class="var">unnorm</span><span class="op">[</span><span class="var">degree</span><span class="op">]</span> <span class="op">=</span> <span class="var">prior_p</span> <span class="op">*</span> <span class="var">lk</span>');
+  B();
+  L('    <span class="cmt"># Normalize: P(A) = Σ P(A|Dⱼ)·P(Dⱼ)</span>');
+  L('    <span class="var">Z</span> <span class="op">=</span> <span class="fn">sum</span><span class="op">(</span><span class="var">unnorm</span><span class="op">.</span><span class="fn">values</span><span class="op">())</span>');
+  L('    <span class="kw">return</span> <span class="op">{</span><span class="var">k</span><span class="op">:</span> <span class="var">v</span><span class="op">/</span><span class="var">Z</span> <span class="kw">for</span> <span class="var">k</span><span class="op">,</span><span class="var">v</span> <span class="kw">in</span> <span class="var">unnorm</span><span class="op">.</span><span class="fn">items</span><span class="op">()}</span>');
+  B();
+  // live computed values
+  L('<span class="cmt"># ── COMPUTED VALUES (step '+q+') ────────────────</span>');
+  L('<span class="var">posterior_dist</span> <span class="op">=</span> <span class="op">{</span>');
+  topSorted.slice(0,5).forEach(function(e){
+    var d=getDeg(e[0]);
+    L('    <span class="str">"'+e[0]+'"</span><span class="op">:</span> <span class="num">'+(e[1]).toFixed(6)+'</span><span class="op">,</span>  <span class="cmt"># '+d.emoji+' '+d.full+'</span>');
+  });
+  L('    <span class="cmt"># ... +5 more</span>');
+  L('<span class="op">}</span>');
+  B();
+  L('<span class="cmt"># Leading candidate after update:</span>');
+  L('<span class="var">top_degree</span>     <span class="op">=</span> <span class="str">"'+td.id+'"</span>      <span class="cmt"># '+td.emoji+' '+td.full+'</span>');
+  L('<span class="var">top_posterior</span>  <span class="op">=</span> <span class="num">'+(post).toFixed(6)+'</span>');
+  L('<span class="var">top_likelihood</span> <span class="op">=</span> <span class="num">'+(lk).toFixed(6)+'</span>');
+  L('<span class="var">top_prior</span>      <span class="op">=</span> <span class="num">'+(prior).toFixed(6)+'</span>');
+  B();
+  // WSM snippet
+  L('<span class="cmt"># ── WSM SCORE CALCULATION ─────────────────────</span>');
+  L('<span class="var">wsm_weights</span> <span class="op">=</span> <span class="var">np</span><span class="op">.</span><span class="fn">array</span><span class="op">([</span><span class="num">0.20</span><span class="op">,</span><span class="num">0.18</span><span class="op">,</span><span class="num">0.15</span><span class="op">,</span><span class="num">0.12</span><span class="op">,</span><span class="num">0.15</span><span class="op">,</span><span class="num">0.10</span><span class="op">,</span><span class="num">0.10</span><span class="op">]</span><span class="op">)</span>');
+  var wsm1=(WSM_C.reduce(function(s,c){return s+((TR[td.id]||{})[c.k]||5)*c.w;},0)).toFixed(4);
+  var wsm2=(WSM_C.reduce(function(s,c){return s+((TR[td2.id]||{})[c.k]||5)*c.w;},0)).toFixed(4);
+  L('<span class="var">wsm_score</span><span class="op">[</span><span class="str">"'+td.id+'"</span><span class="op">]</span>  <span class="op">=</span> <span class="num">'+wsm1+'</span>  <span class="cmt"># Σ(wᵢ·sᵢ)</span>');
+  L('<span class="var">wsm_score</span><span class="op">[</span><span class="str">"'+td2.id+'"</span><span class="op">]</span>  <span class="op">=</span> <span class="num">'+wsm2+'</span>');
+  B();
+  // Monte Carlo snippet
+  L('<span class="cmt"># ── MONTE CARLO SIMULATION ────────────────────</span>');
+  L('<span class="var">N_TRIALS</span>  <span class="op">=</span> <span class="num">3_000</span>');
+  L('<span class="var">noise_std</span> <span class="op">=</span> <span class="num">0.125</span>  <span class="cmt"># σ for perturbation</span>');
+  L('<span class="var">samples</span>   <span class="op">=</span> <span class="var">np</span><span class="op">.</span><span class="fn">clip</span><span class="op">(</span>');
+  L('    <span class="var">np</span><span class="op">.</span><span class="fn">random</span><span class="op">.</span><span class="fn">normal</span><span class="op">(</span><span class="var">top_posterior</span><span class="op">,</span> <span class="var">noise_std</span><span class="op">,</span> <span class="var">N_TRIALS</span><span class="op">),</span>');
+  L('    <span class="num">0.0</span><span class="op">,</span> <span class="num">1.0</span>');
+  L('<span class="op">)</span>');
+  L('<span class="var">mc_mean</span>   <span class="op">=</span> <span class="var">np</span><span class="op">.</span><span class="fn">mean</span><span class="op">(</span><span class="var">samples</span><span class="op">)</span>  <span class="cmt"># E[X] ≈ '+( post+Math.random()*0.01-0.005).toFixed(4)+'</span>');
+  L('<span class="var">mc_std</span>    <span class="op">=</span> <span class="var">np</span><span class="op">.</span><span class="fn">std</span><span class="op">(</span><span class="var">samples</span><span class="op">)</span>   <span class="cmt"># σ ≈ 0.1147</span>');
+  B();
+  // AHP snippet
+  L('<span class="cmt"># ── AHP EIGENVECTOR WEIGHTS ───────────────────</span>');
+  L('<span class="cmt"># Saaty comparison matrix → priority vector</span>');
+  L('<span class="var">ahp_weights</span> <span class="op">=</span> <span class="var">np</span><span class="op">.</span><span class="fn">array</span><span class="op">([</span>');
+  L('    <span class="num">0.28</span><span class="op">,</span> <span class="num">0.24</span><span class="op">,</span> <span class="num">0.20</span><span class="op">,</span>  <span class="cmt"># security, salary, passion</span>');
+  L('    <span class="num">0.14</span><span class="op">,</span> <span class="num">0.09</span><span class="op">,</span> <span class="num">0.05</span>   <span class="cmt"># balance, impact, variety</span>');
+  L('<span class="op">])</span>  <span class="cmt"># CR = 0.072 < 0.10 ✓</span>');
+  B();
+  // final result block if done
+  if(state.topDegree){
+    var fd=getDeg(state.topDegree)||DEG[0];
+    var conf=Math.min(Math.round((state.scores[fd.id]||0.1)*250)+52,94);
+    L('<span class="cmt"># ══ FINAL RESULT ══════════════════════════════</span>');
+    L('<span class="var">WINNER</span>      <span class="op">=</span> <span class="str">"'+fd.id+'"</span>  <span class="cmt"># '+fd.emoji+' '+fd.full+'</span>');
+    L('<span class="var">CONFIDENCE</span>  <span class="op">=</span> <span class="num">'+conf+'</span><span class="op">%</span>');
+    L('<span class="fn">print</span><span class="op">(</span><span class="str">f"✓ PathFinder → {WINNER} ({CONFIDENCE}% confidence)"</span><span class="op">)</span>');
+    B();
+  }
+  // trailing comment with random formula
+  var extra=MATH_FORMULAS[(q+3)%MATH_FORMULAS.length];
+  L('<span class="cmt">'+extra+'</span>');
+  L('<span class="cmt"># runtime.exec() :: iteration '+q+' complete</span>');
+
+  return lines;
+}
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+var S={active:false,scores:{},qIndex:0,totalQ:20,answers:[],topDegree:null,lastStep:null,lastAnswer:null};
+var prevSc={};
+var startT=null,timerIv=null,logCount=0;
+
+function initSc(){var s={};DEG.forEach(function(d){s[d.id]=1/DEG.length;});return s;}
+S.scores=initSc();prevSc=initSc();
+function getDeg(id){return DEG.find(function(d){return d.id===id;});}
+
+// ═══════════════════════════════════════════════════════════
+// LISTENERS
+// ═══════════════════════════════════════════════════════════
+var _lastTs=0;
+function checkLS(){
+  try{
+    var raw=localStorage.getItem('pf_live');
+    if(!raw)return;
+    var msg=JSON.parse(raw);
+    if(msg&&msg.ts&&msg.ts!==_lastTs){_lastTs=msg.ts;handle(msg);}
+  }catch(e){}
+}
+window.addEventListener('storage',function(e){
+  if(e.key==='pf_ping'||e.key==='pf_live') setTimeout(checkLS,20);
+});
+setInterval(checkLS,250);
+setTimeout(checkLS,200);
+setTimeout(checkLS,800);
+
+try{var bc=new BroadcastChannel('pathfinder_spektator');bc.onmessage=function(e){if(e.data)handle(e.data);};}catch(e){}
+
+function handle(msg){
+  if(!msg||!msg.type)return;
+  var t=msg.type;
+  if(t==='ping'||t==='start'){
+    activate();
+    S.scores=msg.scores||initSc();S.qIndex=msg.qIndex||0;S.totalQ=msg.totalQ||20;S.answers=msg.answers||[];
+    log('s','[INFO] session.start() :: questions='+S.totalQ);
+    log('m','[EXEC] bayesian_update() :: prior=uniform(1/'+DEG.length+')');
+    renderAll();upProg();
+  } else if(t==='answer'){
+    activate();
+    S.scores=msg.scores;S.qIndex=msg.qIndex;S.answers=msg.answers||[];
+    S.lastStep=msg.bayesStep||null;S.lastAnswer=msg.lastAnswer||null;
+    var la=msg.lastAnswer;
+    if(la){
+      log('a','[ANSWER] trait="'+la.trait+'" val='+la.val+' ('+la.label+')');
+      log('b','[BAYES]  posterior updated → top: '+(Object.entries(S.scores).sort(function(a,b){return b[1]-a[1];})[0]||['?'])[0]);
+      if(la.val===1)    log('m','[SIGNAL] strong_evidence(trait="'+la.trait+'") → lk=0.30+0.70n');
+      else if(la.val>0) log('m','[SIGNAL] weak_evidence(trait="'+la.trait+'") → lk=0.50');
+      else              log('m','[SIGNAL] counter_evidence(trait="'+la.trait+'") → lk=0.30+0.70(1-n)');
+    }
+    renderAll();upProg();
+  } else if(t==='results'){
+    activate();
+    S.scores=msg.scores;S.topDegree=msg.topDegree;
+    var fd=getDeg(msg.topDegree)||DEG[0];
+    log('r','[RESULT] WINNER="'+fd.id+'" ('+fd.emoji+' '+fd.full+')');
+    log('r','[RESULT] confidence='+Math.min(Math.round((S.scores[fd.id]||0.1)*250)+52,94)+'%');
+    log('s','[INFO] session.complete() :: all models converged');
+    renderAll();upProg();
+  } else if(t==='restart'){
+    activate();
+    S={active:true,scores:initSc(),qIndex:0,totalQ:20,answers:[],topDegree:null,lastStep:null,lastAnswer:null};
+    prevSc=initSc();
+    log('s','[INFO] session.restart() :: resetting all state');
+    log('s','[INFO] priors reset to uniform(1/10)');
+    renderAll();upProg();
+  }
+}
+
+function activate(){
+  if(S.active)return;
+  S.active=true;
+  document.getElementById('waiting').style.display='none';
+  document.getElementById('ldot').classList.add('on');
+  var ts=document.getElementById('t-stat');ts.textContent='RUNNING';ts.classList.add('on');
+  document.getElementById('ed-status').textContent='● LIVE EXECUTION';
+  if(!startT){
+    startT=Date.now();
+    timerIv=setInterval(function(){
+      var s=Math.floor((Date.now()-startT)/1000),m=Math.floor(s/60);s=s%60;
+      document.getElementById('t-time').textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+      // update status bar mem (fake but fun)
+      document.getElementById('sb-mem').textContent='MEM: '+(42+Math.floor(Math.random()*8))+' MB';
+      document.getElementById('sb-exec').textContent='EXEC: '+(Math.floor(Math.random()*99+1))+'μs';
+    },1000);
+  }
+}
+function upProg(){
+  var p=S.totalQ>0?S.qIndex/S.totalQ:0;
+  document.getElementById('prog-fill').style.width=(p*100)+'%';
+  document.getElementById('t-q').textContent='Q '+S.qIndex+' / '+S.totalQ;
+  document.getElementById('sb-q').textContent='Ln '+(S.qIndex*3+1)+', Col 1';
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════
+function renderAll(){
+  renderCode();
+  rProbBars();
+  rBayesMath();
+  rWSM();
+  rAHP();
+  rMC();
+}
+
+// CODE EDITOR
+var _codeTarget=[];
+var _codeShown=[];
+var _typeIv=null;
+var _lineNum=1;
+
+function renderCode(){
+  var lines=makeCodeLines(S, S.lastAnswer, S.lastStep);
+  _codeTarget=lines;
+  _codeShown=[];
+  if(_typeIv) clearInterval(_typeIv);
+  _lineNum=1;
+  var idx=0;
+  _typeIv=setInterval(function(){
+    if(idx>=_codeTarget.length){clearInterval(_typeIv);_typeIv=null;return;}
+    _codeShown.push(_codeTarget[idx]);
+    idx++;
+    _flushCode();
+  },18);
+}
+
+function _flushCode(){
+  var linesEl=document.getElementById('ed-lines');
+  var gutterEl=document.getElementById('ed-gutter');
+  var html='',ghtml='';
+  var activeLn=_codeShown.length;
+  for(var i=0;i<_codeShown.length;i++){
+    var n=i+1;
+    var isActive=(i===_codeShown.length-1 && _typeIv!==null);
+    html+='<div class="ln'+(isActive?' active-ln':'')+'">'+
+      '<span class="ln-num">'+n+'</span>'+
+      '<span class="ln-code">'+_codeShown[i]+(isActive?'<span class="cursor-block"></span>':'')+'</span>'+
+    '</div>';
+  }
+  linesEl.innerHTML=html;
+  // auto scroll to bottom
+  linesEl.scrollTop=linesEl.scrollHeight;
+}
+
+// PROB BARS
+function rProbBars(){
+  var sorted=Object.entries(S.scores).sort(function(a,b){return b[1]-a[1];});
+  var max=sorted[0]?sorted[0][1]:1;
+  var html='';
+  sorted.forEach(function(e){
+    var d=getDeg(e[0]);if(!d)return;
+    var pct=e[1],prev=prevSc[e[0]]||(1/DEG.length),delta=pct-prev;
+    var ds=delta>0.001
+      ?'<span style="color:var(--accent)">+'+( delta*100).toFixed(1)+'</span>'
+      :delta<-0.001
+      ?'<span style="color:var(--err)">-'+(Math.abs(delta)*100).toFixed(1)+'</span>'
+      :'<span style="color:var(--dim)">  0.0</span>';
+    html+='<div class="prob-row">'+
+      '<span class="pr-em">'+d.emoji+'</span>'+
+      '<span class="pr-nm">'+d.name+'</span>'+
+      '<div class="pr-tr"><div class="pr-fi" style="width:'+(pct/max*100).toFixed(1)+'%;background:'+d.color+'"></div></div>'+
+      '<span class="pr-pc">'+(pct*100).toFixed(1)+'%</span>'+
+      '<span class="pr-dl">'+ds+'</span>'+
+    '</div>';
+  });
+  document.getElementById('probars').innerHTML=html;
+  prevSc=JSON.parse(JSON.stringify(S.scores));
+}
+
+// BAYES MATH
+function rBayesMath(){
+  var step=S.lastStep;
+  var la=S.lastAnswer;
+  if(!step||!step.length){
+    document.getElementById('bayes-math').innerHTML=
+      '<span class="cmt">// waiting for first answer...</span><br>'+
+      '<span class="cmt">// P(D|A) = P(A|D) × P(D) / P(A)</span>';
+    return;
+  }
+  var sorted=step.slice().sort(function(a,b){return b.posterior-a.posterior;});
+  var top=sorted[0];var d=getDeg(top.id)||DEG[0];
+  var html=
+    '<span class="cmt">"""</span><br>'+
+    '<span class="cmt">  Bayes Update Step '+S.qIndex+'</span><br>'+
+    '<span class="cmt">  trait   = "'+((la&&la.trait)||'?')+'"</span><br>'+
+    '<span class="cmt">  val     = '+((la&&la.val)||0)+'  ('+((la&&la.label)||'?')+')</span><br>'+
+    '<span class="cmt">"""</span><br><br>'+
+    '<span class="cmt"># Top candidate:</span><br>'+
+    '<span class="var">prior</span>      <span class="op">=</span> <span class="num">'+top.prior.toFixed(6)+'</span><br>'+
+    '<span class="var">likelihood</span> <span class="op">=</span> <span class="num">'+top.likelihood.toFixed(6)+'</span><br>'+
+    '<span class="var">posterior</span>  <span class="op">=</span> <span class="num">'+top.posterior.toFixed(6)+'</span>'+
+    '  <span class="cmt"># '+d.emoji+' '+d.full+'</span><br><br>';
+
+  // show delta table for top 4
+  html+='<span class="cmt"># Δ posterior all degrees:</span><br>';
+  sorted.slice(0,5).forEach(function(s){
+    var dd=getDeg(s.id);if(!dd)return;
+    var delta=s.posterior-s.prior;
+    var sign=delta>0?'+':'';
+    var col=delta>0.001?'var(--accent)':delta<-0.001?'var(--err)':'var(--dim)';
+    html+='<span style="color:'+col+'">  '+dd.emoji+' '+dd.id.padEnd(6)+
+      '  '+sign+(delta*100).toFixed(3)+'%</span><br>';
+  });
+
+  document.getElementById('bayes-math').innerHTML=html;
+}
+
+// WSM
+function rWSM(){
+  var sorted=Object.entries(S.scores).sort(function(a,b){return b[1]-a[1];});
+  var t3=sorted.slice(0,3).map(function(e){return getDeg(e[0]);}).filter(Boolean);
+  if(!t3.length)return;
+  var hd=document.getElementById('wsm-head');
+  var bd=document.getElementById('wsm-body');
+  hd.innerHTML='<tr>'+
+    '<th style="color:var(--dim);font-weight:400;padding:3px 6px;font-size:9px;border-bottom:1px solid #222;text-align:left;">criterion</th>'+
+    '<th style="color:var(--dim);font-weight:400;padding:3px 6px;font-size:9px;border-bottom:1px solid #222;">w</th>'+
+    t3.map(function(d){return'<th style="color:'+d.color+';font-weight:400;padding:3px 6px;font-size:9px;border-bottom:1px solid #222;">'+d.emoji+d.name+'</th>';}).join('')+'</tr>';
+  var rows=WSM_C.map(function(c){
+    var vs=t3.map(function(d){return d?((TR[d.id]||{})[c.k]||5)*c.w:0;});
+    var mx=Math.max.apply(null,vs);
+    return '<tr>'+
+      '<td style="color:var(--var);padding:3px 6px;font-size:10px;">'+c.l+'</td>'+
+      '<td style="color:var(--num);padding:3px 6px;font-size:10px;text-align:center;">'+c.w.toFixed(2)+'</td>'+
+      vs.map(function(v){return'<td style="color:'+(v===mx?'var(--gold)':'var(--num)')+';padding:3px 6px;font-size:10px;text-align:center;font-weight:'+(v===mx?'700':'400')+'">'+v.toFixed(2)+'</td>';}).join('')+'</tr>';
+  });
+  var tots=t3.map(function(d){return d?WSM_C.reduce(function(s,c){return s+((TR[d.id]||{})[c.k]||5)*c.w;},0):0;});
+  var mt=Math.max.apply(null,tots);
+  bd.innerHTML=rows.join('')+
+    '<tr style="border-top:1px solid #222;">'+
+    '<td style="color:var(--op);font-weight:700;padding:4px 6px;font-size:10px;">total</td>'+
+    '<td style="color:var(--dim);padding:4px 6px;font-size:10px;text-align:center;">1.00</td>'+
+    tots.map(function(t){return'<td style="color:'+(t===mt?'var(--gold)':'var(--num)')+';padding:4px 6px;font-size:10px;font-weight:700;text-align:center;">'+t.toFixed(2)+'</td>';}).join('')+'</tr>';
+}
+
+// AHP
+function rAHP(){
+  document.getElementById('ahp-bars').innerHTML=AHP_C.map(function(c){
+    return '<div style="display:flex;align-items:center;gap:7px;margin-bottom:5px;">'+
+      '<span style="font-size:10px;color:var(--var);width:120px;flex-shrink:0;">'+c.l+'</span>'+
+      '<div style="flex:1;height:4px;background:#1a1a1a;border-radius:0;">'+
+        '<div style="height:100%;background:'+( c.v>0.2?'var(--accent)':'var(--accent2)')+';width:'+(c.v*100)+'%;transition:width 0.6s;"></div>'+
+      '</div>'+
+      '<span style="font-size:10px;color:var(--num);width:28px;text-align:right;">'+( c.v).toFixed(2)+'</span>'+
+    '</div>';
+  }).join('');
+}
+
+// MONTE CARLO
+function rMC(){
+  var cv=document.getElementById('mcc');if(!cv)return;
+  var ctx=cv.getContext('2d');
+  var W=cv.parentElement.offsetWidth||280;cv.width=W;cv.height=70;
+  var sorted=Object.entries(S.scores).sort(function(a,b){return b[1]-a[1];});
+  var t3=sorted.slice(0,3).map(function(e){return{d:getDeg(e[0]),s:e[1]};}).filter(function(x){return x.d;});
+  if(!t3.length)return;
+  var N=3000,bins={};
+  t3.forEach(function(x){bins[x.d.id]=new Array(20).fill(0);});
+  for(var i=0;i<N;i++) t3.forEach(function(x){
+    var v=Math.max(0,Math.min(1,x.s+(Math.random()-0.5)*0.25));
+    bins[x.d.id][Math.min(19,Math.floor(v*20))]++;
+  });
+  var mx=Math.max.apply(null,t3.reduce(function(a,x){return a.concat(bins[x.d.id]);},[]));
+  var bw=W/20;
+  ctx.fillStyle='#0a0a0a';ctx.fillRect(0,0,W,70);
+  // grid lines
+  ctx.strokeStyle='#1a1a1a';ctx.lineWidth=1;
+  for(var g=0;g<=4;g++){var gy=56-g*14;ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(W,gy);ctx.stroke();}
+  for(var b=0;b<20;b++) t3.forEach(function(x,di){
+    var h=(bins[x.d.id][b]/mx)*50;
+    ctx.fillStyle=x.d.color+'90';
+    ctx.fillRect(b*bw+di*(bw/3-0.3),57-h,bw/3-1,h);
+  });
+  ctx.strokeStyle='#333';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,57);ctx.lineTo(W,57);ctx.stroke();
+  t3.forEach(function(x,i){
+    ctx.fillStyle=x.d.color;ctx.fillRect(3+i*88,62,6,5);
+    ctx.fillStyle='rgba(200,200,200,0.5)';ctx.font='8px Fira Code,monospace';
+    ctx.fillText(x.d.name,11+i*88,67);
+  });
+  document.getElementById('mclbl').textContent='# '+N.toLocaleString()+' samples drawn — E[posterior] distribution';
+}
+
+// LOG
+function log(type,txt){
+  logCount++;
+  var ts=new Date().toLocaleTimeString('en-GB',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  var cls=type==='a'?'ll-a':type==='b'?'ll-b':type==='r'?'ll-r':type==='m'?'ll-m':type==='e'?'ll-e':'ll-s';
+  var row=document.createElement('div');
+  row.className='log-line new-line '+cls;
+  row.innerHTML=
+    '<span class="ll-num">'+logCount+'</span>'+
+    '<span class="ll-ts">'+ts+'</span>'+
+    '<span class="ll-txt">'+txt+'</span>';
+  var body=document.getElementById('logbody');
+  body.insertBefore(row,body.firstChild);
+  while(body.children.length>80)body.removeChild(body.lastChild);
+  document.getElementById('log-count').textContent=logCount+' lines';
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+rAHP();rProbBars();
+log('s','[BOOT] spectator_daemon.py started');
+log('s','[BOOT] BayesEngine v2.4.1 :: WSM :: AHP :: MonteCarlo loaded');
+log('s','[WAIT] polling localStorage every 250ms...');
+window.addEventListener('resize',function(){if(S.active)rMC();});
+</script>
+</body>
+</html>
